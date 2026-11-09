@@ -49,6 +49,11 @@ enum DebugControl {
                     model.panel.section = section
                 }
             case "map-select": model.mapFocus = argument
+            case "island":
+                // island expand | collapse | shot <png>
+                if argument == "expand" { NotchIsland.shared.setExpanded(true) }
+                else if argument == "collapse" { NotchIsland.shared.setExpanded(false) }
+                else if argument.hasPrefix("shot ") { NotchIsland.shared.snapshot(to: String(argument.dropFirst(5))) }
             case "map-close": model.showsMap = false
             case "map-camera": model.mapCamera = argument.split(separator: " ").compactMap { Double($0) }
             case "palette":

@@ -49,6 +49,7 @@ struct GeneralSettings: View {
                 Toggle("Show the live crew under the workspaces", isOn: $preferences.showsLiveCrew)
                 Toggle("Show stories beside a lone terminal", isOn: $preferences.showsStories)
                 Toggle("Show the pixel scene at the top of the right panel", isOn: $preferences.showsPanelScene)
+                Toggle("Show the island at the notch with every session's status", isOn: $preferences.showsIsland)
             } footer: {
                 if !preferences.canStartAtLogin {
                     Text("Opening at login needs the installed app (make app), not a bare build.").settingsFootnote()
