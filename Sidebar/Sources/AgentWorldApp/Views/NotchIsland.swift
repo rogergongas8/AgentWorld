@@ -179,8 +179,11 @@ struct IslandView: View {
             }
             .frame(width: state.expanded ? max(400, geometry.notchWidth + 148) : geometry.notchWidth + 148)
             .background(
+                // At rest there is no shape at all: just the character beside the
+                // notch, so it never looks like a bigger notch.
                 UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18)
                     .fill(Color.black)
+                    .opacity(state.expanded ? 1 : 0)
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
@@ -233,6 +236,7 @@ struct IslandView: View {
                 }
             }
             .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            .shadow(color: .black.opacity(0.6), radius: 2)
             .frame(width: 74)
         }
         .padding(.horizontal, 12)
