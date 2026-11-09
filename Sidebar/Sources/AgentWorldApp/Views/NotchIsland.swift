@@ -3,6 +3,30 @@ import AppKit
 import Combine
 import SwiftUI
 
+/// A panel that may sit over the menu bar: AppKit otherwise pushes it below.
+final class IslandPanel: NSPanel {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+/// Little z's drifting up from a sleeping agent.
+struct SleepZ: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.2)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            ZStack {
+                ForEach(0..<3, id: \.self) { i in
+                    let phase = (t * 0.45 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
+                    Text("z")
+                        .font(.system(size: 6 + 5 * phase, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.white.opacity(0.75 * (1 - phase)))
+                        .offset(x: 4 + 9 * phase, y: -2 - 14 * phase)
+                }
+            }
+            .frame(width: 22, height: 22)
+        }
+    }
+}
+
 /// What the island shows and whether it is open. Shared by the panel and the view.
 @MainActor
 final class IslandState: ObservableObject {
@@ -60,7 +84,7 @@ final class NotchIsland {
     private func show() {
         guard let model else { return }
         if panel == nil {
-            let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            let panel = IslandPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = false
@@ -188,6 +212,7 @@ struct IslandView: View {
                 if let lead {
                     FaceView(figure: lead.provider.figure, scale: 2, busy: lead.status.tone == .busy,
                              sleeping: lead.status.tone == .idle)
+                    if lead.status.tone == .idle { SleepZ() }
                 } else {
                     Image(systemName: "person.2").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
@@ -236,6 +261,7 @@ struct IslandView: View {
         return HStack(spacing: 10) {
             FaceView(figure: session.provider.figure, scale: 2, busy: tone == .busy, sleeping: tone == .idle)
                 .frame(width: 30)
+                .overlay(alignment: .topTrailing) { if tone == .idle { SleepZ().offset(x: 10, y: -6) } }
             VStack(alignment: .leading, spacing: 1) {
                 Text((session.folder as NSString).lastPathComponent)
                     .font(.system(size: 12, weight: .semibold))
