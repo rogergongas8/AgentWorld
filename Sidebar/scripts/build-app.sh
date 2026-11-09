@@ -85,7 +85,12 @@ for other in "/Applications/AgentWorld.app" "$HOME/Applications/AgentWorld.app";
     fi
 done
 # So Spotlight and Launchpad open this build (not an older one with the same name).
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$install_dir/AgentWorld.app"
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+"$lsregister" -f "$install_dir/AgentWorld.app"
+# The bundle assembled in .build/app was only a stepping stone: drop it, or macOS
+# lists a second AgentWorld (same identifier) in Spotlight, Launchpad and "Open with".
+"$lsregister" -u "$app" 2>/dev/null || true
+rm -rf "${app:?}"
 
 echo
 echo "Done. Open it from Spotlight or Launchpad (AgentWorld), or run: agentworld (in a project folder)"
