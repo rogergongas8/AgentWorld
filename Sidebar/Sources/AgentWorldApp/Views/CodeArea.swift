@@ -188,7 +188,7 @@ struct TabChip: View {
 
     var body: some View {
         let selected = model.selectedTabID == tab.id && !model.showsLauncher
-        let accent = tab.sessions.first?.provider.swiftColor ?? Palette.accent
+        let accent = Palette.accent
         HStack(spacing: 8) {
             if let lead = tab.sessions.first {
                 TabFace(session: lead).frame(width: 16, height: 10)
@@ -364,7 +364,7 @@ struct SessionPane: View {
                 HStack(spacing: 8) {
                     FaceView(figure: session.provider.figure, scale: 1.4, busy: session.status.tone == .busy)
                         .frame(width: 14, height: 9)
-                    Text(session.label).font(.mono(11, .semibold)).foregroundStyle(session.provider.swiftColor)
+                    Text(session.label).font(.mono(11, .semibold)).foregroundStyle(Palette.cream)
                     StatusDot(tone: session.status.tone)
                     Text(session.status.text).font(.mono(10)).foregroundStyle(Palette.faint).lineLimit(1)
                     Spacer()

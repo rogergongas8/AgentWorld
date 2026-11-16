@@ -45,7 +45,7 @@ struct PanelStage: View {
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(accent.opacity(0.25)))
     }
 
-    private var accent: Color { session?.provider.swiftColor ?? Palette.accent }
+    private var accent: Color { Palette.accent }
 
     // MARK: - Scene
 

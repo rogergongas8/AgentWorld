@@ -58,7 +58,7 @@ struct StageActor: View {
             }
             Text(session.label)
                 .font(.mono(9.5, .semibold))
-                .foregroundStyle(session.provider.swiftColor)
+                .foregroundStyle(Palette.cream)
                 .lineLimit(1)
             Text(caption)
                 .font(.mono(8.5))

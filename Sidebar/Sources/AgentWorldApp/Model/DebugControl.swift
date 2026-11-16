@@ -251,6 +251,7 @@ enum DebugControl {
                 // state <file>: which tab is selected and which view has the keys.
                 let tabs = model.tabs(in: model.selectedFolder)
                 let line = "selected=\(tabs.firstIndex { $0.id == model.selectedTabID }.map { $0 + 1 } ?? 0)/\(tabs.count) "
+                    + "panelProvider=\(model.panelProvider.id) "
                     + "inspector=\(model.showsInspector) panelFocused=\(model.panel.isFocused) searching=\(model.panel.searching) query=\(model.panel.query.replacingOccurrences(of: " ", with: "_")) detail=\(model.panel.openDetail ?? "none") editing=\(model.panel.editing) "
                     + "launcher=\(model.showsLauncher) responder=\(String(describing: NSApp.keyWindow?.firstResponder.map { type(of: $0) }))\n"
                 try? line.write(toFile: argument, atomically: true, encoding: .utf8)

@@ -15,8 +15,8 @@ enum PanelItem: Identifiable {
 
     var id: String {
         switch self {
-        case .agent(let agent): "agent:" + agent.qualifiedName
-        case .skill(let skill): "skill:" + skill.qualifiedName
+        case .agent(let agent): "agent:" + (agent.cli ?? "") + ":" + agent.qualifiedName
+        case .skill(let skill): "skill:" + (skill.cli ?? "") + ":" + skill.qualifiedName
         case .server(let server): "mcp:" + server.name + (server.plugin ?? "")
         case .plugin(let plugin): "plugin:" + plugin.name
         case .command(let command): "command:" + command.qualifiedName
@@ -46,6 +46,15 @@ enum PanelItem: Identifiable {
     }
 
     /// The skill or agent behind it, for the detail card.
+    /// The CLI a skill or agent belongs to.
+    var provider: Provider? {
+        switch self {
+        case .agent(let agent): agent.cli.flatMap(Provider.named)
+        case .skill(let skill): skill.cli.flatMap(Provider.named)
+        default: nil
+        }
+    }
+
     var kitItem: KitItem? {
         switch self {
         case .agent(let agent): .agent(agent)
@@ -96,6 +105,8 @@ final class PanelNavigator: ObservableObject {
     var openedFromHidden = false
     /// Crew and Skills show only what comes from here; nil is all of it.
     @Published var origin: Origin?
+    /// Crew and Skills show only this CLI's (a provider id); nil is every installed CLI.
+    @Published var cli: String?
     /// The row whose detail card is open.
     @Published var openDetail: String?
     /// Open the card with the cursor in its "what should change?" box.
@@ -138,9 +149,15 @@ extension AppModel {
         panelSession?.provider.isAgent == true ? panelSession!.provider : .claude
     }
 
-    /// A section's rows, narrowed by the panel's search.
-    /// Items of `origin` (all when nil), gathered by origin and, for plugins, by plugin; the
-    /// order inside a group is kept.
+    /// The agent CLIs installed here, the one you are in first.
+    var installedAgentProviders: [Provider] {
+        let found = profiles.filter { !$0.isCustom && $0.provider.isAgent && executable(for: $0) != nil }.map(\.provider)
+        let active = panelProvider
+        return found.filter { $0 == active } + found.filter { $0 != active }
+    }
+
+    /// Items of `origin` (all when nil), gathered by origin, then CLI, then (for plugins) plugin;
+    /// the order inside a group is kept.
     static func grouped(_ items: [PanelItem], by origin: Origin?) -> [PanelItem] {
         let kept = items.filter { origin == nil || $0.originKey?.origin == origin }
         return kept.enumerated().sorted { a, b in
@@ -151,11 +168,30 @@ extension AppModel {
         }.map(\.element)
     }
 
-    /// How many skills and agents each origin has, whatever the filter says.
+    /// Every installed CLI's skills or agents, each tagged with its CLI.
+    private func kitItems(_ section: PanelNavigator.Section) -> [PanelItem] {
+        installedAgentProviders.filter { panel.cli == nil || panel.cli == $0.id }.flatMap { provider -> [PanelItem] in
+            let config = config(provider, in: selectedFolder)
+            if section == .crew {
+                return config.agents.map { var agent = $0; agent.cli = provider.id; return PanelItem.agent(agent) }
+            }
+            return SkillCategory.allCases.flatMap { category in
+                config.skills.filter { $0.category == category }.map { var skill = $0; skill.cli = provider.id; return PanelItem.skill(skill) }
+            }
+        }
+    }
+
+    /// How many skills and agents each origin has, among the CLIs the filter lets through.
     func originCounts(_ section: PanelNavigator.Section) -> [Origin: Int] {
-        let config = config(panelProvider, in: selectedFolder)
-        let origins: [Origin] = section == .skills ? config.skills.map { Origin($0.scope) } : config.agents.map { Origin($0.scope) }
-        return Dictionary(grouping: origins, by: { $0 }).mapValues(\.count)
+        Dictionary(grouping: kitItems(section).compactMap { $0.originKey?.origin }, by: { $0 }).mapValues(\.count)
+    }
+
+    /// How many each installed CLI has (for the filter chips), whatever the filter says.
+    func cliCounts(_ section: PanelNavigator.Section) -> [(provider: Provider, count: Int)] {
+        installedAgentProviders.map { provider in
+            let config = config(provider, in: selectedFolder)
+            return (provider, section == .crew ? config.agents.count : config.skills.count)
+        }
     }
 
     func panelItems(_ section: PanelNavigator.Section) -> [PanelItem] {
@@ -166,14 +202,9 @@ extension AppModel {
     private func allPanelItems(_ section: PanelNavigator.Section) -> [PanelItem] {
         let config = config(panelProvider, in: selectedFolder)
         switch section {
-        case .crew:
-            return Self.grouped(config.agents.map(PanelItem.agent), by: panel.origin)
-        case .skills:
-            // By where they come from, then by shelf, the way the list shows them.
-            let shelves = SkillCategory.allCases.flatMap { category in
-                config.skills.filter { $0.category == category }.map(PanelItem.skill)
-            }
-            return Self.grouped(shelves, by: panel.origin)
+        case .crew, .skills:
+            // Every installed CLI's, by where they come from, then by shelf.
+            return Self.grouped(kitItems(section), by: panel.origin)
         case .tools:
             return config.mcpServers.map(PanelItem.server) + config.plugins.map(PanelItem.plugin) + config.commands.map(PanelItem.command)
         case .changes:
@@ -329,14 +360,15 @@ extension AppModel {
             return
         }
         let session = panelSession?.provider.isAgent == true ? panelSession : nil
+        let owner = item.provider ?? panelProvider
         switch item {
         case .agent(let agent):
-            if let session { leavePanel(); session.type("Use the \(agent.qualifiedName) agent to ") }
-            else { leavePanel(); startChat(with: agent, provider: panelProvider, in: selectedFolder) }
+            if let session, session.provider == owner { leavePanel(); session.type("Use the \(agent.qualifiedName) agent to ") }
+            else { leavePanel(); startChat(with: agent, provider: owner, in: selectedFolder) }
         case .skill(let skill):
-            guard let session else { return }
             leavePanel()
-            session.type(panelProvider.kind == .claude ? "/\(skill.qualifiedName) " : "Use the \(skill.name) skill to ")
+            let text = owner.kind == .claude ? "/\(skill.qualifiedName) " : "Use the \(skill.name) skill to "
+            if let session, session.provider == owner { session.type(text) } else { openCLIBeside(owner, typing: text) }
         case .command(let command):
             guard let session else { return }
             leavePanel()

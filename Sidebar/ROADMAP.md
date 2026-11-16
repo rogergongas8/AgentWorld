@@ -124,6 +124,11 @@ using each CLI's own features rather than Claude-only logic.
   terminal, ⌘↩ edits it, esc backs out.
 - The terminal no longer jumps when the panel opens: no animation on anything that
   changes its width (23 resizes became 1).
+- **One panel for every CLI**: Crew and Skills list what every installed CLI has,
+  at once, each under its own heading ("This project · Claude" `.claude`, "This project ·
+  Kiro" `.kiro`), with a chip per CLI and the origin chips. Using a skill or agent of
+  another CLI opens that CLI beside you and types it there. The interface no longer
+  changes color with the CLI in it: one highlight, the faces stay as identity.
 - **Saved prompts** (Settings › Prompts, ⌘K › Prompts) and **search inside past
   conversations** from ⌘K, with a snippet of what matched.
 

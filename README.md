@@ -54,6 +54,9 @@ happened. AgentWorld makes that a built-in feature instead of a habit:
   desktop shows through) and a clean or a monospaced interface. Skills and
   agents are grouped by where they come from: this project, your own
   `~/.claude`, a plugin or built in; double click to use one.
+- **One panel for all your CLIs.** Skills and agents of every installed CLI together,
+  grouped by where they come from (this project, yours, a plugin) and by CLI; using one
+  of another CLI opens that CLI beside you.
 - **One prompt to all.** A bar under the tiled terminals sends the same prompt
   to every agent in the tab, to compare how each one does it, and a few
   built-in workflows (second opinion, build and review, divide and conquer) let

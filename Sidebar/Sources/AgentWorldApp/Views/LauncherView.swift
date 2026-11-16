@@ -266,12 +266,12 @@ struct CLICard: View {
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.down.circle")
                         .font(.system(size: 12))
-                        .foregroundStyle(hovering ? provider.swiftColor : Palette.faint)
+                        .foregroundStyle(hovering ? Palette.cream : Palette.faint)
                 }
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 8).fill(picked || hovering ? Palette.raised : Palette.panel))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(picked || hovering ? provider.swiftColor.opacity(0.4) : Palette.border.opacity(0.7)))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(picked || hovering ? Palette.accent.opacity(0.4) : Palette.border.opacity(0.7)))
                 .contentShape(Rectangle())
             }
         }
@@ -287,7 +287,7 @@ struct CLICard: View {
                                     VStack(alignment: .leading, spacing: 3) {
                     Text(profile.isCustom ? profile.name : provider.name)
                         .font(.mono(13.5, .semibold))
-                        .foregroundStyle(provider.swiftColor)
+                        .foregroundStyle(Palette.cream)
                         .lineLimit(1)
                     Text(subtitle(ready: true, config: config))
                         .font(.mono(10.5))
@@ -315,7 +315,7 @@ struct CLICard: View {
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 10).fill(picked ? Palette.selected : hovering ? Palette.hover : Palette.raised))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(picked || hovering ? provider.swiftColor.opacity(0.8) : Palette.border))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(picked || hovering ? Palette.accent.opacity(0.7) : Palette.border))
             .contentShape(Rectangle())
     }
 
@@ -444,7 +444,7 @@ struct GridPicker: View {
                         ForEach(0..<Self.side, id: \.self) { column in
                             let lit = shape.map { row < $0.rows && column < $0.columns } ?? false
                             RoundedRectangle(cornerRadius: 4)
-                                .fill(lit ? (profile?.provider.swiftColor ?? Palette.accent).opacity(0.85) : Palette.raised)
+                                .fill(lit ? Palette.accent.opacity(0.85) : Palette.raised)
                                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(lit ? Color.clear : Palette.border))
                                 .frame(width: Self.cell, height: Self.cell)
                                 .contentShape(Rectangle())

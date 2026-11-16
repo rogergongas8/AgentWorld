@@ -84,6 +84,20 @@ extension AppModel {
         return session
     }
 
+    /// Opens `provider`'s CLI beside what you have (or in a new tab) and types `text` into it,
+    /// ready for you to finish: using another CLI's skill from the panel.
+    func openCLIBeside(_ provider: Provider, typing text: String) {
+        guard let profile = profiles.first(where: { $0.provider == provider && !$0.isCustom }), executable(for: profile) != nil else {
+            tell("\(provider.name) isn't installed", "That skill belongs to \(provider.name), which isn't available here.")
+            return
+        }
+        if let tab = selectedTab, !showsLauncher, tab.folder == selectedFolder, tab.sessions.count < Self.maxPanes {
+            addPane(profile, to: tab)?.sendWhenReady(text, submit: false)
+        } else {
+            launch(profile, in: selectedFolder, typing: text)
+        }
+    }
+
     /// The CLI you are in, once more beside it (⌘D).
     func duplicateBeside() {
         guard let tab = selectedTab, !showsLauncher else { return }

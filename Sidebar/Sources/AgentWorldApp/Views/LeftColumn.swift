@@ -254,7 +254,7 @@ struct SessionRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(session.label)
                         .font(.mono(11.5, .medium))
-                        .foregroundStyle(selected ? Palette.cream : session.provider.swiftColor)
+                        .foregroundStyle(selected ? Palette.cream : Palette.text)
                     HStack(spacing: 5) {
                         StatusDot(tone: session.status.tone)
                         Text(session.status.text)

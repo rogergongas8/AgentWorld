@@ -37,6 +37,8 @@ public struct AgentDefinition: Sendable, Hashable {
     /// Owning plugin, for plugin agents.
     public let plugin: String?
     public let path: String?
+    /// The CLI it belongs to (a provider id), when a list mixes several.
+    public var cli: String?
 
     public init(
         name: String,
@@ -93,6 +95,8 @@ public struct SkillDefinition: Sendable, Hashable {
     public let path: String?
     /// Where it sits on the shelves: the `category:` front matter, else a guess.
     public let category: SkillCategory
+    /// The CLI it belongs to (a provider id), when a list mixes several.
+    public var cli: String?
 
     public init(name: String, description: String? = nil, scope: ConfigScope, plugin: String? = nil, path: String? = nil, category: String? = nil) {
         self.name = name

@@ -181,7 +181,8 @@ struct TilePane: View {
 
     var body: some View {
         let focused = showsHeader && session.hasFocus
-        let accent = session.provider.swiftColor
+        // One highlight for every CLI: the interface doesn't change color with what runs in it.
+        let accent = Palette.accent
         VStack(spacing: 0) {
             if showsHeader {
                 HStack(spacing: 8) {
@@ -284,14 +285,14 @@ struct ArrivalOverlay: View {
                                                              pose: walk < 1 ? Animator.walking(frame: Int(elapsed * 8)) : Animator.waving(t: elapsed)),
                                    scale: 3)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("#\(session.number) \(session.label)").font(.mono(12, .semibold)).foregroundStyle(session.provider.swiftColor)
+                            Text("#\(session.number) \(session.label)").font(.mono(12, .semibold)).foregroundStyle(Palette.cream)
                             Text("here to help \(lead.label)").font(.mono(10.5)).foregroundStyle(Palette.muted)
                         }
                         .padding(.bottom, 8)
                     }
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 10).fill(Palette.panel.opacity(0.92)))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(session.provider.swiftColor.opacity(0.4)))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.border))
                     .offset(x: -220 + CGFloat(walk) * (220 + 16), y: geometry.size.height - 110)
                 }
                 .opacity(fade)

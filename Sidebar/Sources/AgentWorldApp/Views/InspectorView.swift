@@ -26,9 +26,12 @@ struct InspectorView: View {
                 .padding(.horizontal, 12)
                 .padding(.top, 12)
             if panel.section == .crew || panel.section == .skills {
-                OriginFilter(panel: panel, counts: model.originCounts(panel.section))
+                CLIFilter(panel: panel, counts: model.cliCounts(panel.section))
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
+                OriginFilter(panel: panel, counts: model.originCounts(panel.section))
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
                 if panel.section == .skills {
                     SkillWeightNote(provider: model.panelProvider, folder: model.selectedFolder)
                         .padding(.horizontal, 14)
@@ -78,11 +81,12 @@ struct InspectorView: View {
         }
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
             if let key = item.originKey, index == 0 || items[index - 1].originKey != key {
-                OriginHeader(key: key, count: items.filter { $0.originKey == key }.count, project: model.workspaceName(model.selectedFolder))
+                OriginHeader(key: key, count: items.filter { $0.originKey == key }.count, project: model.workspaceName(model.selectedFolder),
+                             showsCLI: model.installedAgentProviders.count > 1)
                     .padding(.top, index == 0 ? 2 : 14)
                     .padding(.bottom, 3)
             }
-            PanelRow(panel: panel, item: item, index: index, config: config, session: session, provider: provider)
+            PanelRow(panel: panel, item: item, index: index, config: config, session: session, provider: item.provider ?? provider)
                 .id(item.id)
         }
     }
@@ -296,7 +300,9 @@ struct PanelRow: View {
     private var use: (() -> Void)? {
         switch item {
         case .agent: { model.activate(item, detail: false) }
-        case .skill, .command: session == nil ? nil : { model.activate(item, detail: false) }
+        // A skill of another CLI opens that CLI beside you, so it is always usable.
+        case .skill: { model.activate(item, detail: false) }
+        case .command: session == nil ? nil : { model.activate(item, detail: false) }
         default: nil
         }
     }

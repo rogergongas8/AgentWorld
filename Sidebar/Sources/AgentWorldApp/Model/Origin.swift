@@ -56,10 +56,10 @@ enum Origin: Int, CaseIterable, Identifiable {
     }
 
     /// Where the files are, next to a group's name.
-    func location(project: String) -> String {
+    func location(project: String, folder: String = ".claude") -> String {
         switch self {
-        case .project: "\(project)/.claude"
-        case .user: "~/.claude"
+        case .project: "\(project)/\(folder)"
+        case .user: "~/\(folder)"
         case .plugin: "plugin"
         case .builtin: ""
         }
@@ -70,16 +70,35 @@ enum Origin: Int, CaseIterable, Identifiable {
 struct OriginKey: Equatable {
     let origin: Origin
     let plugin: String?
+    /// The CLI (a provider id): each CLI's skills sit under their own heading.
+    var cli: String? = nil
 
     var title: String { origin == .plugin ? (plugin ?? "Plugin") : origin.title }
+}
+
+extension Provider {
+    /// The folder in your home (and in a project) where this CLI keeps its skills, agents and settings.
+    var configFolder: String {
+        switch kind {
+        case .claude: ".claude"
+        case .codex: ".codex"
+        case .gemini: ".gemini"
+        case .kimi: ".kimi"
+        case .grok: ".grok"
+        case .opencode: ".opencode"
+        case .cursor: ".cursor"
+        case .kiro: ".kiro"
+        case .terminal: ""
+        }
+    }
 }
 
 extension PanelItem {
     /// Skills and agents have an origin; the rest of the panel's items don't.
     var originKey: OriginKey? {
         switch self {
-        case .agent(let agent): OriginKey(origin: Origin(agent.scope), plugin: agent.plugin)
-        case .skill(let skill): OriginKey(origin: Origin(skill.scope), plugin: skill.plugin)
+        case .agent(let agent): OriginKey(origin: Origin(agent.scope), plugin: agent.plugin, cli: agent.cli)
+        case .skill(let skill): OriginKey(origin: Origin(skill.scope), plugin: skill.plugin, cli: skill.cli)
         default: nil
         }
     }
@@ -90,14 +109,20 @@ struct OriginHeader: View {
     let key: OriginKey
     let count: Int
     let project: String
+    /// Several CLIs are listed together: say which one this group is.
+    var showsCLI = false
 
     var body: some View {
+        let provider = key.cli.flatMap(Provider.named)
         HStack(spacing: 6) {
             Image(systemName: key.origin.symbol).font(.system(size: 10)).foregroundStyle(key.origin.color)
             Text(key.title).font(.mono(11, .semibold)).foregroundStyle(Palette.text)
+            if showsCLI, let provider {
+                Text("· \(provider.shortName)").font(.mono(11)).foregroundStyle(Palette.muted)
+            }
             Text("\(count)").font(.mono(10)).foregroundStyle(Palette.faint)
             Spacer(minLength: 6)
-            let location = key.origin.location(project: project)
+            let location = key.origin.location(project: project, folder: provider?.configFolder ?? ".claude")
             if !location.isEmpty {
                 Text(location).font(.mono(10)).foregroundStyle(Palette.faint).lineLimit(1).truncationMode(.head)
             }
@@ -174,5 +199,43 @@ struct SkillWeightNote: View {
                 .help("The CLI lists every skill's name and description at the start of each chat, so the model knows what it can use. "
                       + "It's an estimate (about 4 characters per token). Fewer or shorter skills means a lighter start.")
         }
+    }
+}
+
+/// "All · Claude · Kiro": one chip per installed CLI, with how many each has. Only when there is
+/// more than one.
+struct CLIFilter: View {
+    @ObservedObject var panel: PanelNavigator
+    let counts: [(provider: Provider, count: Int)]
+
+    var body: some View {
+        let present = counts.filter { $0.count > 0 }
+        if present.count > 1 {
+            HStack(spacing: 4) {
+                chip("All", count: present.map(\.count).reduce(0, +), selected: panel.cli == nil) { panel.cli = nil }
+                ForEach(present, id: \.provider.id) { entry in
+                    chip(entry.provider.shortName, count: entry.count, selected: panel.cli == entry.provider.id) {
+                        panel.cli = panel.cli == entry.provider.id ? nil : entry.provider.id
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func chip(_ title: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title).font(.mono(10.5, selected ? .semibold : .regular))
+                Text("\(count)").font(.mono(9.5)).foregroundStyle(Palette.faint)
+            }
+            .foregroundStyle(selected ? Palette.cream : Palette.muted)
+            .padding(.horizontal, 8)
+            .frame(height: 22)
+            .background(Capsule().fill(selected ? Palette.selected : .clear))
+            .overlay(Capsule().stroke(selected ? Palette.accent.opacity(0.5) : Palette.border.opacity(0.6)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
