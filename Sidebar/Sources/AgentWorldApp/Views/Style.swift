@@ -12,16 +12,22 @@ enum Palette {
     /// cards and the text on them stay legible.
     nonisolated(unsafe) static var glass = 0.0
 
-    private static func surface(_ hex: UInt32, _ translucency: Double) -> Color {
-        Color(rgb: RGB(hex: hex)).opacity(1 - translucency * glass)
+    /// A surface of the solid look that, with glass, lets the desktop through and lifts toward
+    /// white: frosted glass catches light, it doesn't just get darker. Nothing changes at 0.
+    private static func surface(_ hex: UInt32, _ translucency: Double, lift: Double = 0) -> Color {
+        let rgb = RGB(hex: hex)
+        let mix = lift * glass
+        func channel(_ value: UInt8) -> Double { (Double(value) + (255 - Double(value)) * mix) / 255 }
+        return Color(.sRGB, red: channel(rgb.r), green: channel(rgb.g), blue: channel(rgb.b), opacity: 1 - translucency * glass)
     }
 
     static var background: Color { surface(0x0D1014, 0.62) }
-    static var panel: Color { surface(0x13171C, 0.55) }
-    static var raised: Color { surface(0x1A1F26, 0.32) }
-    static var hover: Color { surface(0x222831, 0.2) }
-    static var selected: Color { surface(0x2A3039, 0.15) }
-    static let border = Color(rgb: RGB(hex: 0x262C34))
+    static var panel: Color { surface(0x13171C, 0.55, lift: 0.02) }
+    static var raised: Color { surface(0x1A1F26, 0.45, lift: 0.07) }
+    static var hover: Color { surface(0x222831, 0.3, lift: 0.1) }
+    static var selected: Color { surface(0x2A3039, 0.25, lift: 0.14) }
+    /// Hairlines: a dark rule when solid, a thin line of light on glass.
+    static var border: Color { surface(0x262C34, 0.35, lift: 0.24) }
     static let terminalBackgroundRGB = RGB(hex: 0x0B0E12)
     static var terminalBackground: Color { Color(rgb: terminalBackgroundRGB).opacity(terminalAlpha) }
     /// The terminal's background lets less through than the chrome: it carries the text you read most.

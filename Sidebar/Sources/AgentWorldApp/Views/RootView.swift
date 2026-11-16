@@ -30,6 +30,14 @@ struct RootView: View {
         .background(Palette.background)
         .background { if preferences.glass > 0 { BlurBehindWindow().ignoresSafeArea() } }
         .background { WindowGlass(glass: preferences.glass) }
+        .overlay(alignment: .top) {
+            // The edge of the glass catching light along the top of the window.
+            if preferences.glass > 0 {
+                LinearGradient(colors: [.clear, .white.opacity(0.22 * preferences.glass), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(height: 1)
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay { overlays }
         .background { Shortcuts() }
         .background { TrafficLightAligner() }
