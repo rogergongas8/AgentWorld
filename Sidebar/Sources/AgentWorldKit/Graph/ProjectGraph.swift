@@ -43,6 +43,19 @@ public struct ProjectGraph: Sendable, Equatable {
         self.edges = edges
     }
 
+    /// Whether a path is a test: the folders and names the usual toolchains use. Names are
+    /// matched as words (`CartTests`, `cart_test`), so `Contest` and `latest` aren't tests.
+    public static func isTestFile(_ path: String) -> Bool {
+        let folders = "/" + ((path as NSString).deletingLastPathComponent.lowercased()) + "/"
+        if ["/tests/", "/test/", "/__tests__/", "/spec/"].contains(where: folders.contains) { return true }
+        let name = (path as NSString).lastPathComponent
+        let stem = (name as NSString).deletingPathExtension
+        let lower = stem.lowercased()
+        if ["Test", "Tests", "Spec", "Specs"].contains(where: { stem.hasSuffix($0) && stem.count > $0.count }) { return true }
+        if ["_test", "-test", "_spec", "-spec", "_tests", "-tests"].contains(where: lower.hasSuffix) { return true }
+        return lower.hasPrefix("test_") || name.lowercased().contains(".test.") || name.lowercased().contains(".spec.")
+    }
+
     public static let maxNodes = 900
     static let sourceExtensions: Set<String> = [
         "swift", "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "go", "rs", "kt", "kts", "java", "cs", "rb", "php",

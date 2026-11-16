@@ -9,7 +9,7 @@ struct ProjectMap {
     /// any link at all (the ones that don't sit on the outer shell).
     let positions3D: [GraphLayout3D.Point]
     let linked: [Bool]
-    /// The 3D layout flattened (x, y), for the minimap in Changes.
+    /// The flat layout (x, y): the 2D map and the minimap in Changes.
     let positions: [CGPoint]
     /// Folders by size, biggest first: the first eight get colors.
     let groups: [String]
@@ -59,7 +59,9 @@ struct ProjectMap {
         linked = uses.indices.map { !uses[$0].isEmpty || !usedBy[$0].isEmpty }
         let layout = GraphLayout3D.layout(nodes: graph.nodes.count, edges: links, clusters: cluster, groups: groupOf)
         positions3D = layout
-        positions = layout.map { CGPoint(x: $0.x, y: $0.y) }
+        // The flat map (the default, and the minimap's): a layout made for a plane, where the
+        // clusters are islands side by side, not a ball flattened so they overlap.
+        positions = GraphLayout.layout(nodes: graph.nodes.count, edges: links, groups: cluster).map { CGPoint(x: $0.x, y: $0.y) }
     }
 
     /// The bounding box of the layout, for fitting it to the view.
@@ -150,6 +152,37 @@ extension ProjectMap {
         return lines.joined(separator: "\n")
     }
 
+    /// Test files that reach `index` through what uses it, nearest first (up to three steps: a
+    /// test that exercises something that uses the file is a test of it too).
+    func tests(reaching index: Int) -> [(node: Int, steps: Int)] {
+        var seen: [Int: Int] = [index: 0]
+        var frontier = [index]
+        for step in 1...3 {
+            var next: [Int] = []
+            for current in frontier {
+                for user in usedBy[current] where seen[user] == nil {
+                    seen[user] = step
+                    next.append(user)
+                }
+            }
+            frontier = next
+        }
+        return seen.filter { $0.key != index && ProjectGraph.isTestFile(graph.nodes[$0.key].path) }
+            .map { (node: $0.key, steps: $0.value) }
+            .sorted { $0.steps != $1.steps ? $0.steps < $1.steps : graph.nodes[$0.node].path < graph.nodes[$1.node].path }
+    }
+
+    func testsText(_ index: Int) -> String {
+        let found = tests(reaching: index)
+        let name = graph.nodes[index].path
+        guard !found.isEmpty else {
+            return "No test file links to \(name), directly or through what uses it. It may be untested, or tested by a convention the map can't see: check before assuming."
+        }
+        return (["Tests that reach \(name), nearest first (1 = the test uses it itself):"]
+            + found.prefix(25).map { "  \(graph.nodes[$0.node].path)  (\($0.steps))" }
+            + (found.count > 25 ? ["  … and \(found.count - 25) more"] : [])).joined(separator: "\n")
+    }
+
     func fileText(_ index: Int) -> String {
         let node = graph.nodes[index]
         var lines = ["\(node.path) — \(node.lines) lines, cluster \(clusterNames[cluster[index]])", ""]
@@ -157,6 +190,29 @@ extension ProjectMap {
         lines += uses[index].map { "  " + graph.nodes[$0].path }.sorted()
         lines.append("Used by (\(usedBy[index].count)) — what may break if it changes:")
         lines += usedBy[index].map { "  " + graph.nodes[$0].path }.sorted()
+        let covering = tests(reaching: index)
+        lines.append("")
+        lines.append(covering.isEmpty ? "Tests: none reach it (ask for `map tests` to double check)."
+                     : "Tests that reach it (\(covering.count)): " + covering.prefix(5).map { graph.nodes[$0.node].name }.joined(separator: ", ")
+                         + (covering.count > 5 ? ", …" : "") + " — `map tests <file>` lists them all")
         return lines.joined(separator: "\n")
+    }
+}
+
+extension AppModel {
+    /// What changing this file puts at stake, from the project map: how many files use it,
+    /// whether it is one of the most connected, and how many tests reach it. Nil when the map
+    /// isn't read yet or the file isn't source code.
+    func impactNote(for change: FileChange) -> String? {
+        guard let map = projectMap, map.folder == selectedFolder, change.kind != .deleted else { return nil }
+        let prefix = selectedFolder.hasPrefix((changes[selectedFolder]?.root ?? "") + "/")
+            ? String(selectedFolder.dropFirst((changes[selectedFolder]?.root ?? "").count + 1)) + "/" : ""
+        let path = prefix.isEmpty ? change.path : (change.path.hasPrefix(prefix) ? String(change.path.dropFirst(prefix.count)) : change.path)
+        guard let index = map.graph.nodes.firstIndex(where: { $0.path == path }) else { return nil }
+        let users = map.usedBy[index].count
+        guard users > 0 else { return nil }
+        let hub = map.hubs.contains { $0.node == index }
+        let tests = map.tests(reaching: index).count
+        return (hub ? "hub, " : "") + "used by \(users)" + (tests > 0 ? " · \(tests) tests reach it" : " · no tests reach it")
     }
 }

@@ -64,4 +64,14 @@ import Testing
         #expect(distance(0, 1) < distance(0, 5))
         #expect(a.allSatisfy { $0.x.isFinite && $0.y.isFinite })
     }
+
+    @Test func recognisesTestFiles() {
+        for path in ["Tests/AgentWorldKitTests/GitChangesTests.swift", "src/cart.test.ts", "src/__tests__/cart.ts", "pkg/cart_test.go",
+                     "tests/test_cart.py", "spec/cart_spec.rb", "src/CartSpec.kt", "app/Tests/CartTests.swift"] {
+            #expect(ProjectGraph.isTestFile(path), "\(path)")
+        }
+        for path in ["src/cart.ts", "Sources/App/Contest.swift", "src/latest.ts", "docs/attestation.md"] {
+            #expect(!ProjectGraph.isTestFile(path), "\(path)")
+        }
+    }
 }

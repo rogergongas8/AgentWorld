@@ -176,7 +176,7 @@ import Testing
         #expect(hello.contains(#""protocolVersion":"2025-03-26""#))
         #expect(server.handle(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#) == nil)
         let tools = try #require(server.handle(#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#))
-        #expect(tools.contains(#""name":"memory""#) && tools.contains(#""name":"team""#))
+        #expect(tools.contains(#""name":"memory""#) && tools.contains(#""name":"team""#) && tools.contains(#""name":"map""#))
         #expect(!tools.contains("memory_write"))
         let write = try #require(server.handle(#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"memory","arguments":{"action":"write","name":"a","content":"Hello"}}}"#))
         #expect(write.contains(#""isError":false"#))
@@ -189,6 +189,9 @@ import Testing
         #expect(old.contains("Hello"))
         let team = try #require(server.handle(#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"team","arguments":{"action":"board"}}}"#))
         #expect(team.contains("Not running inside AgentWorld"))
+        // The map tool asks the app; outside it, it says so instead of guessing.
+        let map = try #require(server.handle(#"{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"map","arguments":{"action":"tests","file":"a.ts"}}}"#))
+        #expect(map.contains("no project map"))
         let unknown = try #require(server.handle(#"{"jsonrpc":"2.0","id":4,"method":"nope"}"#))
         #expect(unknown.contains("-32601"))
     }

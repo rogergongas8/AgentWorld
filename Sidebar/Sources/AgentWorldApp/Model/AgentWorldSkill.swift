@@ -38,6 +38,7 @@ enum AgentWorldSkill {
     agentworld-ctl notify "…"                # macOS notification
     agentworld-ctl map                       # project structure: clusters, hubs, surprising links
     agentworld-ctl map file src/a.ts         # what a file uses / what uses it (blast radius)
+    agentworld-ctl map tests src/a.ts        # the test files that reach it: what to run after a change
     agentworld-ctl map path a.ts b.ts        # how two files are linked
     agentworld-ctl map show src/a.ts         # show the user the project map on that file
     ```
@@ -48,8 +49,11 @@ enum AgentWorldSkill {
     (imports, and the types one file names that another declares), locally
     and in a second. Use it before reading lots of files: the overview says
     which files cluster together and which are hubs; `map file <path>` lists
-    what depends on a file before you change it; `map path a b` shows how
-    two parts connect. `map show <path>` puts the map on the user's screen.
+    what depends on a file before you change it; `map tests <file>` says which
+    tests to run after, so you don't guess or run everything; `map path a b`
+    shows how two parts connect. `map show <path>` puts the map on the user's
+    screen. The same is the `map` tool of the agentworld MCP server (actions
+    impact, tests, path, overview) when it is registered for your CLI.
 
     ## Shared memory
 

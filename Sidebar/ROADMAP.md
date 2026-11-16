@@ -100,6 +100,12 @@ using each CLI's own features rather than Claude-only logic.
 - **Worktrees catch up**: a card shows how many commits the project is ahead and
   one click merges them in (backed out on a clash); "done" removes a worktree
   whose work is already in the project, without asking.
+- **The map in service of the agents**: a `map` tool in the agentworld MCP
+  server (impact, tests, path, overview) so every CLI sees it in its tool list
+  instead of having to remember a shell command; `map tests <file>` says which
+  test files reach a file; the Changes panel shows, per file, "hub, used by 44 ·
+  1 tests reach it". The map itself opens flat (2D, a plane layout where
+  clusters sit side by side) with a 3D switch.
 - **Saved prompts** (Settings › Prompts, ⌘K › Prompts) and **search inside past
   conversations** from ⌘K, with a snippet of what matched.
 

@@ -67,6 +67,7 @@ enum ControlServer {
       map                            the project's structure: clusters of files
                                      that link together, hubs, surprising links
       map file <path>                what a file uses and what uses it (its blast radius)
+      map tests <path>               the test files that reach a file (what to run after a change)
       map path <a> <b>               the chain of files linking two files
       map show [path]                open the project map for the user (on that file)
       memory …                       the shared memory: notes every CLI reads and
@@ -232,6 +233,9 @@ enum ControlServer {
             case "file":
                 guard let index = node(args.dropFirst().first) else { return fail("usage: map file <path> (a path or a unique file name)") }
                 return ok(map.fileText(index))
+            case "tests":
+                guard let index = node(args.dropFirst().first) else { return fail("usage: map tests <path> (a path or a unique file name)") }
+                return ok(map.testsText(index))
             case "path":
                 guard args.count >= 3, let a = node(args[1]), let b = node(args[2]) else { return fail("usage: map path <file a> <file b>") }
                 guard let route = GraphAnalysis.path(from: a, to: b, nodes: map.graph.nodes.count, edges: map.graph.edges.map { ($0.from, $0.to) }) else {
@@ -244,7 +248,7 @@ enum ControlServer {
                 if let reference = args.dropFirst().first, let index = node(reference) { model.mapFocus = map.graph.nodes[index].path }
                 return ok("")
             default:
-                return fail("usage: map [overview | file <path> | path <a> <b> | show [path]]")
+                return fail("usage: map [overview | file <path> | tests <path> | path <a> <b> | show [path]]")
             }
 
         default:

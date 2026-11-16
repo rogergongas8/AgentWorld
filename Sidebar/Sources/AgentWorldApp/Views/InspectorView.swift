@@ -395,7 +395,8 @@ struct PanelRow: View {
         case .tip(let tip): return "fits: " + tip.reasons.joined(separator: " · ")
         case .change(let change):
             let who = model.sessions(touching: change.path, in: model.selectedFolder).map(\.label)
-            return who.isEmpty ? nil : "by " + who.joined(separator: ", ")
+            return [who.isEmpty ? nil : "by " + who.joined(separator: ", "), model.impactNote(for: change)]
+                .compactMap { $0 }.joined(separator: " · ").nilIfEmpty
         case .note(let note):
             let who = note.agents.map { Provider.named($0)?.shortName ?? $0 }
             return (who.isEmpty ? "" : "by " + who.joined(separator: ", ") + " · ") + note.updated.formatted(.relative(presentation: .named))
@@ -509,4 +510,8 @@ struct KeyHintBar: View {
             Text(label).font(.mono(9.5)).foregroundStyle(Palette.muted).fixedSize()
         }
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

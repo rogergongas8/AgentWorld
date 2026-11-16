@@ -87,8 +87,8 @@ public final class MemoryMCPServer {
     func call(_ tool: String, _ arguments: [String: Any]) -> MemoryCommands.Result {
         // Two tools with an action each (fewer tokens in every session); the
         // older one-tool-per-action names still work.
-        if tool == "memory" || tool == "team" {
-            let action = (arguments["action"] as? String ?? (tool == "memory" ? "search" : "board")).lowercased()
+        if tool == "memory" || tool == "team" || tool == "map" {
+            let action = (arguments["action"] as? String ?? (tool == "memory" ? "search" : tool == "map" ? "overview" : "board")).lowercased()
             return call(tool + "_" + action, arguments)
         }
         let commands = MemoryCommands(vault: vault, folder: folder, agent: agent)
@@ -117,6 +117,15 @@ public final class MemoryMCPServer {
             }
             return ask?(request.0, request.1)
                 ?? MemoryCommands.Result(ok: false, output: "Not running inside AgentWorld: there are no other agents to coordinate with.")
+        case "map_overview", "map_impact", "map_tests", "map_path":
+            let request: (String, [String]) = switch tool {
+            case "map_impact": ("map", ["file", string("file") ?? ""])
+            case "map_tests": ("map", ["tests", string("file") ?? ""])
+            case "map_path": ("map", ["path", string("file") ?? "", string("to") ?? ""])
+            default: ("map", ["overview"])
+            }
+            return ask?(request.0, request.1)
+                ?? MemoryCommands.Result(ok: false, output: "Not running inside AgentWorld: there is no project map to read.")
         default:
             return MemoryCommands.Result(ok: false, output: "unknown tool \(tool)")
         }
@@ -153,6 +162,19 @@ public final class MemoryMCPServer {
                     "action": ["type": "string", "enum": ["board", "doing", "message", "inbox"]],
                     "to": ["type": "string"],
                     "text": ["type": "string"],
+                ],
+                "required": ["action"],
+            ],
+        ],
+        [
+            "name": "map",
+            "description": "How this project's files link (imports, types one file names that another declares). impact: BEFORE editing a file, what uses it and what may break. tests: which test files reach it, to run those and not guess. path: how two files connect. overview: the areas (clusters of files) and the hubs, to find your way before reading many files.",
+            "inputSchema": [
+                "type": "object",
+                "properties": [
+                    "action": ["type": "string", "enum": ["impact", "tests", "path", "overview"]],
+                    "file": ["type": "string", "description": "impact/tests: a path or a unique file name; path: the first file"],
+                    "to": ["type": "string", "description": "path: the second file"],
                 ],
                 "required": ["action"],
             ],

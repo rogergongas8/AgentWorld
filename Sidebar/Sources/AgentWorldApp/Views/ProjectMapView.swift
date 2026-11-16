@@ -29,6 +29,8 @@ struct ProjectMapView: View {
     /// Dots colored by the clusters the links form, or by folder.
     @AppStorage("mapColorBy") private var colorBy = "clusters"
     @AppStorage("mapInsights") private var showsInsights = true
+    /// Flat (a plane you pan and zoom) or turning in 3D. Flat reads better; 3D is for the show.
+    @AppStorage("mapFlat") private var flat = true
     /// The map turns slowly by itself (until you hover, select or drag).
     @AppStorage("mapSpin") private var spins = true
     /// Files that link to nothing, on the outer shell.
@@ -71,7 +73,7 @@ struct ProjectMapView: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.border))
         .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
         .onReceive(Timer.publish(every: 1.0 / 24, on: .main, in: .common).autoconnect()) { _ in
-            if spins, !frozen, !dragging, hovered == nil, selected == nil, NSApp.isActive { yaw += 0.0045 }
+            if spins, !flat, !frozen, !dragging, hovered == nil, selected == nil, NSApp.isActive { yaw += 0.0045 }
         }
         .onReceive(model.$mapCamera) { request in
             guard let request, request.count >= 3 else { return }
@@ -130,7 +132,17 @@ struct ProjectMapView: View {
             .frame(height: 26)
             .background(RoundedRectangle(cornerRadius: 6).fill(Palette.panel))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(searching ? Palette.accent.opacity(0.6) : Palette.border))
-            ChromeButton(symbol: "rotate.3d", active: spins, help: "Turn the map slowly (it stops while you hover, select or drag)") { spins.toggle() }
+            Picker("View", selection: $flat) {
+                Text("2D").tag(true)
+                Text("3D").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 80)
+            .help("A flat map you pan and zoom, or a 3D one you turn")
+            if !flat {
+                ChromeButton(symbol: "rotate.3d", active: spins, help: "Turn the map slowly (it stops while you hover, select or drag)") { spins.toggle() }
+            }
             ChromeButton(symbol: "circle.dotted", active: showsLoose, help: "Files that link to nothing, on the outer shell") { showsLoose.toggle() }
             ChromeButton(symbol: "arrow.up.left.and.down.right.magnifyingglass", help: "Reset the view (or double-click the map)") { resetView() }
             ChromeButton(symbol: "arrow.clockwise", help: "Read the project again") { model.buildProjectMap(model.selectedFolder) }
@@ -208,7 +220,11 @@ struct ProjectMapView: View {
         let hubs = Set(map.hubs.prefix(6).map(\.node))
         return GeometryReader { geometry in
             let camera = Camera(yaw: yaw, pitch: pitch, size: geometry.size, zoom: zoom, pan: pan)
-            let projected = map.positions3D.map { camera.project($0) }
+            // Flat: the plane layout, face on, nothing nearer or farther; 3D: the ball through the camera.
+            let plane = Transform(bounds: map.bounds, size: geometry.size, zoom: zoom, pan: pan)
+            let projected = flat
+                ? map.positions.map { Camera.Projected(point: plane.point($0), depth: 1, factor: 1) }
+                : map.positions3D.map { camera.project($0) }
             let focus = selected ?? hovered
             let route = routeNodes(map)
             let routeLinks = Set(zip(route, route.dropFirst()).flatMap { [[$0, $1], [$1, $0]] })
@@ -242,7 +258,7 @@ struct ProjectMapView: View {
                             dragging = true
                         }
                         guard let start = dragStart else { return }
-                        if start.moves {
+                        if start.moves || flat {
                             pan = CGSize(width: start.pan.width + value.translation.width, height: start.pan.height + value.translation.height)
                         } else {
                             yaw = start.yaw + Double(value.translation.width) * 0.008
@@ -469,7 +485,7 @@ struct ProjectMapView: View {
                 Circle().fill(Palette.accent.opacity(0.4)).frame(width: 11, height: 11)
                 Text("touched by an agent").font(.mono(10)).foregroundStyle(Palette.text)
             }
-            Text("drag to turn · ⌥-drag to move · scroll or pinch to zoom").font(.mono(9)).foregroundStyle(Palette.faint).padding(.top, 2)
+            Text(flat ? "drag to move · scroll or pinch to zoom" : "drag to turn · ⌥-drag to move · scroll or pinch to zoom").font(.mono(9)).foregroundStyle(Palette.faint).padding(.top, 2)
         }
         .padding(10)
         .fixedSize()
