@@ -295,23 +295,30 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
         let preferences = Preferences.shared
         if terminal.font != preferences.terminalFont { terminal.font = preferences.terminalFont }
         terminal.optionAsMetaKey = preferences.optionAsMeta
+        Self.paintBackground(terminal)
+    }
+
+    /// The terminal's background, as see-through as the window's glass setting says.
+    private static func paintBackground(_ view: LocalProcessTerminalView) {
+        let background = NSColor(rgb: Palette.terminalBackgroundRGB).withAlphaComponent(Palette.terminalAlpha)
+        view.nativeBackgroundColor = background
+        view.wantsLayer = true
+        view.layer?.backgroundColor = background.cgColor
+        view.layer?.isOpaque = Palette.glass == 0
+        view.needsDisplay = true
     }
 
     private static func style(_ view: LocalProcessTerminalView) {
         view.font = Preferences.shared.terminalFont
         // Plain sRGB colors: SwiftUI-bridged ones don't always resolve in AppKit drawing.
-        let background = NSColor(rgb: Palette.terminalBackgroundRGB)
-        view.nativeBackgroundColor = background
         view.nativeForegroundColor = NSColor(rgb: Theme.text)
         view.caretColor = NSColor(rgb: Theme.claude)
-        view.wantsLayer = true
-        view.layer?.backgroundColor = background.cgColor
         view.optionAsMetaKey = Preferences.shared.optionAsMeta
         // Installing a palette recomputes the defaults (to white): set the
         // background and text colors again right after.
         view.installColors(ansiPalette)
-        view.nativeBackgroundColor = background
         view.nativeForegroundColor = NSColor(rgb: Theme.text)
+        paintBackground(view)
     }
 
     /// The 16 ANSI colors, tuned for the dark background (the defaults' blue

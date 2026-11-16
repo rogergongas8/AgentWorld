@@ -83,6 +83,13 @@ using each CLI's own features rather than Claude-only logic.
   remembered) and **plain-text editing** inside a file's diff, for quick fixes.
 - **The keyboard follows you**: entering a chat, closing a sheet or coming
   back to the app leaves the cursor in the terminal, no click needed.
+- **Where things come from**: Crew and Skills are grouped by origin (This
+  project's `.claude`, Yours in `~/.claude`, Plugins, Built in) with a filter,
+  instead of a flat list; double click uses a skill, command or agent in the
+  terminal you're in, one click shows its card.
+- **Appearance** (Settings): a glass window that lets the blurred desktop
+  through (terminals included), and a clean interface font (the system's) next
+  to the old monospaced one; code, paths and diffs stay monospaced.
 - **Saved prompts** (Settings › Prompts, ⌘K › Prompts) and **search inside past
   conversations** from ⌘K, with a snippet of what matched.
 

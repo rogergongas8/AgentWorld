@@ -7,14 +7,25 @@ import TerminalUI
 /// The app's look: a terminal at night. Dark surfaces, monospaced type,
 /// the same accent colors as the terminal sidebar.
 enum Palette {
-    static let background = Color(rgb: RGB(hex: 0x0D1014))
-    static let panel = Color(rgb: RGB(hex: 0x13171C))
-    static let raised = Color(rgb: RGB(hex: 0x1A1F26))
-    static let hover = Color(rgb: RGB(hex: 0x222831))
-    static let selected = Color(rgb: RGB(hex: 0x2A3039))
+    /// How see-through the window is, 0 (solid) to 1 (glass). Set from Settings; the surfaces
+    /// below let the blurred desktop through in proportion, the larger ones the most so the
+    /// cards and the text on them stay legible.
+    nonisolated(unsafe) static var glass = 0.0
+
+    private static func surface(_ hex: UInt32, _ translucency: Double) -> Color {
+        Color(rgb: RGB(hex: hex)).opacity(1 - translucency * glass)
+    }
+
+    static var background: Color { surface(0x0D1014, 0.62) }
+    static var panel: Color { surface(0x13171C, 0.55) }
+    static var raised: Color { surface(0x1A1F26, 0.32) }
+    static var hover: Color { surface(0x222831, 0.2) }
+    static var selected: Color { surface(0x2A3039, 0.15) }
     static let border = Color(rgb: RGB(hex: 0x262C34))
     static let terminalBackgroundRGB = RGB(hex: 0x0B0E12)
-    static let terminalBackground = Color(rgb: terminalBackgroundRGB)
+    static var terminalBackground: Color { Color(rgb: terminalBackgroundRGB).opacity(terminalAlpha) }
+    /// The terminal's background lets less through than the chrome: it carries the text you read most.
+    static var terminalAlpha: Double { 1 - 0.5 * glass }
 
     static let text = Color(rgb: Theme.text)
     static let cream = Color(rgb: Theme.cream)
@@ -42,7 +53,16 @@ extension NSColor {
 }
 
 extension Font {
+    /// Interface text: the system's own face (a touch larger, it sets narrower), or the
+    /// monospaced one of the terminal look. Set from Settings.
+    nonisolated(unsafe) static var cleanInterface = true
+
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        cleanInterface ? .system(size: size + 0.5, weight: weight, design: .default) : .system(size: size, weight: weight, design: .monospaced)
+    }
+
+    /// Code, paths and anything measured in characters: monospaced whatever the look.
+    static func code(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .monospaced)
     }
 }
@@ -157,7 +177,7 @@ extension Provider {
 
 // MARK: - Small building blocks
 
-/// A section title in the terminal style: "── WORKSPACES ────".
+/// A section's title: plain words in the clean look, "── WORKSPACES ────" in the terminal one.
 struct SectionTitle: View {
     let title: String
     var color: Color = Palette.muted
@@ -165,11 +185,18 @@ struct SectionTitle: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(title.uppercased())
-                .font(.mono(10.5, .semibold))
-                .foregroundStyle(color)
-                .tracking(1.2)
-            Rectangle().fill(Palette.border).frame(height: 1)
+            if Font.cleanInterface {
+                Text(title)
+                    .font(.mono(11.5, .semibold))
+                    .foregroundStyle(color)
+                Spacer(minLength: 0)
+            } else {
+                Text(title.uppercased())
+                    .font(.mono(10.5, .semibold))
+                    .foregroundStyle(color)
+                    .tracking(1.2)
+                Rectangle().fill(Palette.border).frame(height: 1)
+            }
             if let trailing { trailing }
         }
     }

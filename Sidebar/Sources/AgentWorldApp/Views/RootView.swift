@@ -2,10 +2,15 @@ import AgentWorldArt
 import AgentWorldKit
 import AppKit
 import SwiftUI
+import TerminalUI
 
 /// The window: a top bar, the workspaces column, and the terminals.
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var preferences = Preferences.shared
+
+    /// Changes when the look does, so every view picks up the new colors and fonts.
+    private var lookID: Int { Int(preferences.glass * 20) * 2 + (preferences.cleanInterface ? 1 : 0) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -21,7 +26,10 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Palette.background)
         }
+        .id(lookID)
         .background(Palette.background)
+        .background { if preferences.glass > 0 { BlurBehindWindow().ignoresSafeArea() } }
+        .background { WindowGlass(glass: preferences.glass) }
         .overlay { overlays }
         .background { Shortcuts() }
         .background { TrafficLightAligner() }
@@ -100,6 +108,35 @@ struct RootView: View {
                 }
             }
             .transition(.opacity)
+        }
+    }
+}
+
+/// The desktop behind the window, blurred: what shows through when the surfaces are glass.
+struct BlurBehindWindow: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+/// Makes the window itself see-through (or solid again) with the glass setting.
+struct WindowGlass: NSViewRepresentable {
+    let glass: Double
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        let glass = glass
+        DispatchQueue.main.async {
+            guard let window = view.window else { return }
+            window.isOpaque = glass == 0
+            window.backgroundColor = glass == 0 ? NSColor(rgb: RGB(hex: 0x0D1014)) : .clear
         }
     }
 }

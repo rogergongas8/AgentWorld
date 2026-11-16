@@ -11,6 +11,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: $tab) {
             GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag("general")
+            AppearanceSettings().tabItem { Label("Appearance", systemImage: "paintbrush") }.tag("appearance")
             TerminalSettings().tabItem { Label("Terminal", systemImage: "terminal") }.tag("terminal")
             CLISettings().tabItem { Label("CLIs", systemImage: "person.2") }.tag("clis")
             NotificationSettings().tabItem { Label("Notifications", systemImage: "bell.badge") }.tag("notifications")
@@ -489,6 +490,43 @@ private extension Text {
     }
 }
 
+
+// MARK: - Appearance
+
+struct AppearanceSettings: View {
+    @ObservedObject private var preferences = Preferences.shared
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Window") {
+                    HStack(spacing: 8) {
+                        Text("Solid").font(.caption).foregroundStyle(.secondary)
+                        Slider(value: $preferences.glass, in: 0...1)
+                        Text("Glass").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(width: 250)
+                }
+                Picker("Interface text", selection: $preferences.cleanInterface) {
+                    Text("Clean: the system font").tag(true)
+                    Text("Terminal: monospaced").tag(false)
+                }
+                .pickerStyle(.radioGroup)
+            } footer: {
+                Text("Glass lets your desktop show through, blurred, behind the whole window, terminals included. Code, paths and diffs stay monospaced in either look.")
+                    .settingsFootnote()
+            }
+            Section {
+                Toggle("Show the pixel scene at the top of the right panel", isOn: $preferences.showsPanelScene)
+                Toggle("Show the live crew under the workspaces", isOn: $preferences.showsLiveCrew)
+            } footer: {
+                Text("Turn both off for the quietest window: just your terminals and lists.").settingsFootnote()
+            }
+        }
+        .formStyle(.grouped)
+        .frame(height: 360)
+    }
+}
 
 // MARK: - Prompts
 

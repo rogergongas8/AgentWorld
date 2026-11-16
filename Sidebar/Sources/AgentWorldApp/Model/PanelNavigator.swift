@@ -92,6 +92,8 @@ final class PanelNavigator: ObservableObject {
     }
     @Published var selection = 0
     @Published var isFocused = false
+    /// Crew and Skills show only what comes from here; nil is all of it.
+    @Published var origin: Origin?
     /// The row whose detail card is open.
     @Published var openDetail: String?
     /// Open the card with the cursor in its "what should change?" box.
@@ -135,6 +137,25 @@ extension AppModel {
     }
 
     /// A section's rows, narrowed by the panel's search.
+    /// Items of `origin` (all when nil), gathered by origin and, for plugins, by plugin; the
+    /// order inside a group is kept.
+    static func grouped(_ items: [PanelItem], by origin: Origin?) -> [PanelItem] {
+        let kept = items.filter { origin == nil || $0.originKey?.origin == origin }
+        return kept.enumerated().sorted { a, b in
+            let (x, y) = (a.element.originKey, b.element.originKey)
+            let left = (x?.origin.rawValue ?? 0, x?.plugin ?? "", a.offset)
+            let right = (y?.origin.rawValue ?? 0, y?.plugin ?? "", b.offset)
+            return left < right
+        }.map(\.element)
+    }
+
+    /// How many skills and agents each origin has, whatever the filter says.
+    func originCounts(_ section: PanelNavigator.Section) -> [Origin: Int] {
+        let config = config(panelProvider, in: selectedFolder)
+        let origins: [Origin] = section == .skills ? config.skills.map { Origin($0.scope) } : config.agents.map { Origin($0.scope) }
+        return Dictionary(grouping: origins, by: { $0 }).mapValues(\.count)
+    }
+
     func panelItems(_ section: PanelNavigator.Section) -> [PanelItem] {
         let all = allPanelItems(section)
         return panel.query.isEmpty ? all : all.filter { $0.matches(panel.query) }
@@ -144,12 +165,13 @@ extension AppModel {
         let config = config(panelProvider, in: selectedFolder)
         switch section {
         case .crew:
-            return config.agents.map(PanelItem.agent)
+            return Self.grouped(config.agents.map(PanelItem.agent), by: panel.origin)
         case .skills:
-            // Grouped the way the list shows them.
-            return SkillCategory.allCases.flatMap { category in
+            // By where they come from, then by shelf, the way the list shows them.
+            let shelves = SkillCategory.allCases.flatMap { category in
                 config.skills.filter { $0.category == category }.map(PanelItem.skill)
             }
+            return Self.grouped(shelves, by: panel.origin)
         case .tools:
             return config.mcpServers.map(PanelItem.server) + config.plugins.map(PanelItem.plugin) + config.commands.map(PanelItem.command)
         case .changes:

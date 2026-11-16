@@ -180,6 +180,11 @@ enum DebugControl {
                 let files = model.changes[model.selectedFolder]?.files ?? []
                 if let change = files.first(where: { $0.path == argument || argument.isEmpty }) { model.openDiff(change, in: model.selectedFolder) }
             case "diff-close": model.openChange = nil
+            case "look":
+                // look <glass 0…1> <clean|mono>: what the Appearance settings do.
+                let words = argument.split(separator: " ").map(String.init)
+                if let first = words.first, let glass = Double(first) { Preferences.shared.glass = glass }
+                if words.count > 1 { Preferences.shared.cleanInterface = words[1] == "clean" }
             case "diff-edit":
                 // diff-edit: the Edit button; again: Save.   diff-type <text>: replace what is typed in the editor.
                 NotificationCenter.default.post(name: .debugDiffEdit, object: nil)

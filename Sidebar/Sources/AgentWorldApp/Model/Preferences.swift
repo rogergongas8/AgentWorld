@@ -2,6 +2,7 @@ import AgentWorldKit
 import AppKit
 import Foundation
 import ServiceManagement
+import SwiftUI
 
 /// What the Settings window changes, kept in the user defaults. One shared
 /// instance: terminals, the notifier and the launcher read it directly.
@@ -29,6 +30,13 @@ final class Preferences: ObservableObject {
 
     /// The menu bar icon: every session's status, one click away.
     @Published var showsIsland: Bool { didSet { defaults.set(showsIsland, forKey: "showsIsland") } }
+
+    // MARK: Look
+
+    /// 0 solid … 1 glass: the window lets the blurred desktop through.
+    @Published var glass: Double { didSet { defaults.set(glass, forKey: "glass"); Palette.glass = glass; terminalLookChanged() } }
+    /// The system's own face for the interface, or the monospaced terminal one.
+    @Published var cleanInterface: Bool { didSet { defaults.set(cleanInterface, forKey: "cleanInterface"); Font.cleanInterface = cleanInterface } }
 
     // MARK: Terminal
 
@@ -93,6 +101,8 @@ final class Preferences: ObservableObject {
             "showsStories": false,
             "showsPanelScene": true,
             "showsIsland": true,
+            "glass": 0.0,
+            "cleanInterface": true,
             "checksPullRequests": true,
             "terminalFont": "",
             "terminalFontSize": 13.0,
@@ -113,6 +123,8 @@ final class Preferences: ObservableObject {
         showsStories = defaults.bool(forKey: "showsStories")
         showsPanelScene = defaults.bool(forKey: "showsPanelScene")
         showsIsland = defaults.bool(forKey: "showsIsland")
+        glass = defaults.double(forKey: "glass")
+        cleanInterface = defaults.bool(forKey: "cleanInterface")
         checksPullRequests = defaults.bool(forKey: "checksPullRequests")
         fontName = defaults.string(forKey: "terminalFont") ?? ""
         fontSize = defaults.double(forKey: "terminalFontSize")
@@ -129,6 +141,8 @@ final class Preferences: ObservableObject {
             ?? defaults.string(forKey: "memoryFolder") ?? MemoryVault.defaultRoot.path
         connectsMemory = defaults.bool(forKey: "connectsMemory")
         teachesMemory = defaults.bool(forKey: "teachesMemory")
+        Palette.glass = glass
+        Font.cleanInterface = cleanInterface
     }
 
     static var suggestedProjectsFolder: String {

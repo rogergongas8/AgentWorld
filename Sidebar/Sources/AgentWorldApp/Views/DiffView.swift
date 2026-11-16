@@ -62,7 +62,7 @@ struct DiffSheet: View {
             Rectangle().fill(Palette.border).frame(height: 1)
             if editing {
                 TextEditor(text: $draft)
-                    .font(.mono(12))
+                    .font(.code(12))
                     .foregroundStyle(Palette.text)
                     .scrollContentBackground(.hidden)
                     .padding(10)
@@ -269,7 +269,7 @@ struct DiffLineRow: View {
             }
         }
         .onHover { hovering = $0 }
-        .font(.mono(11.5))
+        .font(.code(11.5))
         .padding(.trailing, 16)
         .frame(minHeight: 17)
         .padding(.top, line.kind == .hunk ? 8 : 0)

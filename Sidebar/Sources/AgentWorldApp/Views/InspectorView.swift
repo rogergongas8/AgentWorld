@@ -25,6 +25,11 @@ struct InspectorView: View {
                        session: agentSession, provider: provider)
                 .padding(.horizontal, 12)
                 .padding(.top, 12)
+            if panel.section == .crew || panel.section == .skills {
+                OriginFilter(panel: panel, counts: model.originCounts(panel.section))
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+            }
             if panel.section == .changes {
                 MiniMap().padding(.horizontal, 12).padding(.top, 8)
                 PullRequestCard(folder: model.selectedFolder).padding(.horizontal, 12).padding(.top, 8)
@@ -67,23 +72,16 @@ struct InspectorView: View {
             }
         }
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-            if panel.section == .skills, case .skill(let skill) = item, isFirstOfCategory(skill, at: index, in: items) {
-                Text(skill.category.title)
-                    .font(.mono(10, .semibold))
-                    .foregroundStyle(Palette.muted)
-                    .padding(.horizontal, 8)
-                    .padding(.top, index == 0 ? 2 : 10)
-                    .padding(.bottom, 2)
+            if let key = item.originKey, index == 0 || items[index - 1].originKey != key {
+                OriginHeader(key: key, count: items.filter { $0.originKey == key }.count, project: model.workspaceName(model.selectedFolder))
+                    .padding(.top, index == 0 ? 2 : 14)
+                    .padding(.bottom, 3)
             }
             PanelRow(panel: panel, item: item, index: index, config: config, session: session, provider: provider)
                 .id(item.id)
         }
     }
 
-    private func isFirstOfCategory(_ skill: SkillDefinition, at index: Int, in items: [PanelItem]) -> Bool {
-        guard index > 0, case .skill(let previous) = items[index - 1] else { return true }
-        return previous.category != skill.category
-    }
 }
 
 // MARK: - Section bar
@@ -265,6 +263,12 @@ struct PanelRow: View {
         .overlay(RoundedRectangle(cornerRadius: 7).stroke(selected && panel.isFocused ? Palette.claude.opacity(0.6) : .clear))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        // Double click uses it, right there in the terminal you're in; one click shows its card.
+        .onTapGesture(count: 2) {
+            panel.selection = index
+            panel.openDetail = nil
+            (use ?? { model.activate(item, detail: false) })()
+        }
         .onTapGesture {
             panel.selection = index
             model.activate(item, detail: true)
@@ -287,7 +291,7 @@ struct PanelRow: View {
     private var use: (() -> Void)? {
         switch item {
         case .agent: { model.activate(item, detail: false) }
-        case .skill: session == nil ? nil : { model.activate(item, detail: false) }
+        case .skill, .command: session == nil ? nil : { model.activate(item, detail: false) }
         default: nil
         }
     }
@@ -349,8 +353,8 @@ struct PanelRow: View {
 
     private var badge: String {
         switch item {
-        case .agent(let agent): agent.model ?? (agent.scope == .builtin ? "built in" : "")
-        case .skill(let skill): skill.plugin ?? (skill.scope == .user ? "yours" : skill.scope == .project ? "project" : "")
+        case .agent(let agent): agent.model ?? ""
+        case .skill(let skill): skill.category.title
         case .server(let server): server.transport
         case .plugin(let plugin): plugin.version.map { "v" + $0 } ?? ""
         case .command(let command): command.plugin ?? ""
