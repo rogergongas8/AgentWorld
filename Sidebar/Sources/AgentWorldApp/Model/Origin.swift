@@ -147,3 +147,32 @@ struct OriginFilter: View {
         .buttonStyle(.plain)
     }
 }
+
+extension AppModel {
+    /// Roughly how many tokens the skills' names and descriptions add to the start of every chat:
+    /// the CLI lists all of them up front so the model knows what it can use (about 4 characters
+    /// per token, plus the list's own punctuation).
+    func skillWeight(for provider: Provider, in folder: String) -> Int {
+        config(provider, in: folder).skills.reduce(0) { $0 + ($1.name.count + ($1.description?.count ?? 0)) / 4 + 8 }
+    }
+}
+
+/// "≈ 3.2k tokens at the start of every chat": what the skills cost before you type anything.
+struct SkillWeightNote: View {
+    @EnvironmentObject private var model: AppModel
+    let provider: Provider
+    let folder: String
+
+    var body: some View {
+        let weight = model.skillWeight(for: provider, in: folder)
+        let count = model.config(provider, in: folder).skills.count
+        if count > 0 {
+            Text("≈ \(Format.tokens(weight)) tokens in every chat for \(count) skills")
+                .font(.mono(10))
+                .foregroundStyle(Palette.faint)
+                .lineLimit(1)
+                .help("The CLI lists every skill's name and description at the start of each chat, so the model knows what it can use. "
+                      + "It's an estimate (about 4 characters per token). Fewer or shorter skills means a lighter start.")
+        }
+    }
+}

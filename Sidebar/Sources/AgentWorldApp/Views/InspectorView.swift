@@ -29,6 +29,11 @@ struct InspectorView: View {
                 OriginFilter(panel: panel, counts: model.originCounts(panel.section))
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
+                if panel.section == .skills {
+                    SkillWeightNote(provider: model.panelProvider, folder: model.selectedFolder)
+                        .padding(.horizontal, 14)
+                        .padding(.top, 5)
+                }
             }
             if panel.section == .changes {
                 MiniMap().padding(.horizontal, 12).padding(.top, 8)
