@@ -89,7 +89,7 @@ struct NotesView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Image(systemName: "brain").foregroundStyle(Palette.claude)
+            Image(systemName: "brain").foregroundStyle(Palette.accent)
             Text("Memory").font(.mono(14, .bold)).foregroundStyle(Palette.cream)
             Text("\(shown.count) notes · shared by every CLI").font(.mono(11)).foregroundStyle(Palette.muted)
             if let message {
@@ -124,7 +124,7 @@ struct NotesView: View {
             .padding(.horizontal, 8)
             .frame(height: 26)
             .background(RoundedRectangle(cornerRadius: 6).fill(Palette.panel))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(searchFocused ? Palette.claude.opacity(0.6) : Palette.border))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(searchFocused ? Palette.accent.opacity(0.6) : Palette.border))
             ChromeButton(symbol: "square.and.pencil", help: "New note") {
                 naming = true
                 newName = ""
@@ -149,7 +149,7 @@ struct NotesView: View {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if naming {
                         HStack(spacing: 6) {
-                            Image(systemName: "doc.badge.plus").foregroundStyle(Palette.claude).font(.system(size: 11))
+                            Image(systemName: "doc.badge.plus").foregroundStyle(Palette.accent).font(.system(size: 11))
                             TextField("name of the note ↩", text: $newName)
                                 .textFieldStyle(.plain)
                                 .font(.mono(11.5))
@@ -158,7 +158,7 @@ struct NotesView: View {
                         }
                         .padding(8)
                         .background(RoundedRectangle(cornerRadius: 7).fill(Palette.raised))
-                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Palette.claude.opacity(0.6)))
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Palette.accent.opacity(0.6)))
                         .padding(.bottom, 4)
                     }
                     if shown.isEmpty, !naming {
@@ -449,7 +449,7 @@ struct NotesView: View {
                 Text(note.isGlobal || note.scope == selectedNote?.scope ? note.name : note.id).lineLimit(1)
             }
             .font(.mono(11))
-            .foregroundStyle(Palette.claude)
+            .foregroundStyle(Palette.accent)
         }
         .buttonStyle(.plain)
         .help(note.description)
@@ -545,14 +545,14 @@ struct NoteMarkdown: View {
                 .fixedSize(horizontal: false, vertical: true)
         case .bullet(let text, let indent, let marker):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(marker).font(.mono(12.5)).foregroundStyle(Palette.claude)
+                Text(marker).font(.mono(12.5)).foregroundStyle(Palette.accent)
                 Text(inline(text)).font(.mono(12.5)).foregroundStyle(Palette.text).lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.leading, CGFloat(indent) * 16)
         case .quote(let text):
             HStack(spacing: 10) {
-                Rectangle().fill(Palette.claude.opacity(0.6)).frame(width: 2)
+                Rectangle().fill(Palette.accent.opacity(0.6)).frame(width: 2)
                 Text(inline(text)).font(.mono(12.5)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             }
         case .code(let code):
@@ -592,7 +592,7 @@ struct NoteMarkdown: View {
             guard let url = run.link else { continue }
             if url.scheme == "awnote" {
                 let target = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value ?? ""
-                result[run.range].foregroundColor = resolve(target) == nil ? Palette.faint : Palette.claude
+                result[run.range].foregroundColor = resolve(target) == nil ? Palette.faint : Palette.accent
             } else {
                 result[run.range].foregroundColor = Palette.mcp
             }
@@ -693,7 +693,7 @@ struct NotesGraph: View {
                     path.move(to: place(edge.0))
                     path.addLine(to: place(edge.1))
                     let lit = focus.map { edge.0 == $0 || edge.1 == $0 } ?? false
-                    graphics.stroke(path, with: .color((lit ? Palette.claude : Palette.muted).opacity(lit ? 0.8 : 0.25)), lineWidth: lit ? 1.5 : 0.8)
+                    graphics.stroke(path, with: .color((lit ? Palette.accent : Palette.muted).opacity(lit ? 0.8 : 0.25)), lineWidth: lit ? 1.5 : 0.8)
                 }
                 for note in notes {
                     let center = place(note.id)

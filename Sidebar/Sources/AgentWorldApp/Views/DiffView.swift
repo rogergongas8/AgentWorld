@@ -399,7 +399,7 @@ struct CommitSheet: View {
             }
             .frame(height: 120)
             .background(RoundedRectangle(cornerRadius: 8).fill(Palette.background))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(focused ? Palette.claude.opacity(0.6) : Palette.border))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(focused ? Palette.accent.opacity(0.6) : Palette.border))
             Toggle("Push after committing", isOn: $push)
                 .font(.mono(11.5))
                 .onChange(of: push) { UserDefaults.standard.set($0, forKey: "commitPushes") }

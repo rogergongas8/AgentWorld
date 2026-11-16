@@ -141,7 +141,7 @@ struct ShortcutsSheet: View {
     private func group(_ index: Int) -> some View {
         let (title, rows) = Self.groups[index]
         return VStack(alignment: .leading, spacing: 6) {
-            SectionTitle(title: title, color: Palette.claude)
+            SectionTitle(title: title, color: Palette.accent)
             ForEach(rows, id: \.0) { key, label in
                 HStack(spacing: 10) {
                     Text(key)

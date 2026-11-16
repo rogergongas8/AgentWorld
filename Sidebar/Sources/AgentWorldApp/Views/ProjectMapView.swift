@@ -101,7 +101,7 @@ struct ProjectMapView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(Palette.claude)
+            Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(Palette.accent)
             Text("Map of \(model.workspaceName(model.selectedFolder))").font(.mono(14, .bold)).foregroundStyle(Palette.cream)
             if let map = model.projectMap, map.folder == model.selectedFolder {
                 Text("\(map.graph.nodes.count) files · \(map.graph.edges.count) links" + (map.linked.contains(false) ? " · \(map.linked.filter { !$0 }.count) unlinked" : ""))
@@ -129,7 +129,7 @@ struct ProjectMapView: View {
             .padding(.horizontal, 8)
             .frame(height: 26)
             .background(RoundedRectangle(cornerRadius: 6).fill(Palette.panel))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(searching ? Palette.claude.opacity(0.6) : Palette.border))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(searching ? Palette.accent.opacity(0.6) : Palette.border))
             ChromeButton(symbol: "rotate.3d", active: spins, help: "Turn the map slowly (it stops while you hover, select or drag)") { spins.toggle() }
             ChromeButton(symbol: "circle.dotted", active: showsLoose, help: "Files that link to nothing, on the outer shell") { showsLoose.toggle() }
             ChromeButton(symbol: "arrow.up.left.and.down.right.magnifyingglass", help: "Reset the view (or double-click the map)") { resetView() }
@@ -321,7 +321,7 @@ struct ProjectMapView: View {
                 var path = Path()
                 path.move(to: a.point)
                 path.addLine(to: b.point)
-                graphics.stroke(path, with: .color((edge.from == focus ? Palette.cream : Palette.claude).opacity(0.85)), lineWidth: 1.4)
+                graphics.stroke(path, with: .color((edge.from == focus ? Palette.cream : Palette.accent).opacity(0.85)), lineWidth: 1.4)
                 continue
             }
             let bucket = min(3, Int((a.depth + b.depth + 2) / 4 * 4))
@@ -466,7 +466,7 @@ struct ProjectMapView: View {
                 Text("uncommitted changes").font(.mono(10)).foregroundStyle(Palette.text)
             }
             HStack(spacing: 6) {
-                Circle().fill(Palette.claude.opacity(0.4)).frame(width: 11, height: 11)
+                Circle().fill(Palette.accent.opacity(0.4)).frame(width: 11, height: 11)
                 Text("touched by an agent").font(.mono(10)).foregroundStyle(Palette.text)
             }
             Text("drag to turn · ⌥-drag to move · scroll or pinch to zoom").font(.mono(9)).foregroundStyle(Palette.faint).padding(.top, 2)
@@ -749,7 +749,7 @@ struct MiniMap: View {
         }
         .frame(height: 110)
         .background(RoundedRectangle(cornerRadius: 8).fill(Palette.background))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(hovering ? Palette.claude.opacity(0.5) : Palette.border))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(hovering ? Palette.accent.opacity(0.5) : Palette.border))
         .overlay(alignment: .topTrailing) {
             Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(hovering ? Palette.cream : Palette.faint).padding(6)

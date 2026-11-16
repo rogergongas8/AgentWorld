@@ -38,12 +38,43 @@ enum Palette {
     static let muted = Color(rgb: Theme.muted)
     static let faint = Color(rgb: Theme.faint)
     static let claude = Color(rgb: Theme.claude)
+    /// The app's own highlight: the focus line, links, the selected tab. Claude's orange unless
+    /// you pick another in Settings.
+    nonisolated(unsafe) static var accentChoice = Accent.orange
+    static var accent: Color { Color(rgb: accentChoice.rgb) }
     static let live = Color(rgb: Theme.live)
     static let warning = Color(rgb: Theme.warning)
     static let error = Color(rgb: Theme.error)
     static let skill = Color(rgb: Theme.color(for: .skill))
     static let agent = Color(rgb: Theme.color(for: .agent))
     static let mcp = Color(rgb: Theme.color(for: .mcp(server: "", tool: "")))
+}
+
+/// The highlight colors Settings offers.
+enum Accent: String, CaseIterable, Identifiable {
+    case orange, blue, green, violet, graphite
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .orange: "Orange"
+        case .blue: "Blue"
+        case .green: "Green"
+        case .violet: "Violet"
+        case .graphite: "Graphite"
+        }
+    }
+
+    var rgb: RGB {
+        switch self {
+        case .orange: Theme.claude
+        case .blue: RGB(hex: 0x6CB6FF)
+        case .green: RGB(hex: 0x56D364)
+        case .violet: RGB(hex: 0xBC8CFF)
+        case .graphite: RGB(hex: 0xC9D1D9)
+        }
+    }
 }
 
 extension Color {
@@ -211,7 +242,7 @@ struct SectionTitle: View {
 /// A rounded, hover-aware surface.
 struct HoverCard<Content: View>: View {
     var selected = false
-    var accent: Color = Palette.claude
+    var accent: Color = Palette.accent
     @ViewBuilder var content: Content
     @State private var hovering = false
 

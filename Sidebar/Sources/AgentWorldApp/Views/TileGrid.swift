@@ -100,7 +100,7 @@ struct BroadcastBar: View {
                 Label("All \(running.count)", systemImage: "dot.radiowaves.left.and.right").font(.mono(11, .semibold))
             }
             .buttonStyle(.borderedProminent)
-            .tint(Palette.claude)
+            .tint(Palette.accent)
             .controlSize(.small)
             .keyboardShortcut(.return, modifiers: [.command, .shift])
             .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || running.isEmpty)
@@ -109,7 +109,7 @@ struct BroadcastBar: View {
         .padding(.vertical, 8)
         .background(Palette.panel)
         .overlay(alignment: .top) {
-            Rectangle().fill(typing ? Palette.claude.opacity(0.8) : .clear).frame(height: 1)
+            Rectangle().fill(typing ? Palette.accent.opacity(0.8) : .clear).frame(height: 1)
         }
         .help("Broadcast: the same prompt to every agent in this tab (⇧⌘⏎). Compare how each one does it.")
     }

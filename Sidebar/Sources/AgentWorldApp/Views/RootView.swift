@@ -10,7 +10,16 @@ struct RootView: View {
     @ObservedObject private var preferences = Preferences.shared
 
     /// Changes when the look does, so every view picks up the new colors and fonts.
-    private var lookID: Int { Int(preferences.glass * 20) * 2 + (preferences.cleanInterface ? 1 : 0) }
+    private var lookID: Int {
+        (Int(preferences.glass * 20) * 2 + (preferences.cleanInterface ? 1 : 0)) * 8 + (Accent.allCases.firstIndex(of: preferences.accent) ?? 0)
+    }
+
+    /// Which sheets and overlays are up, as one number, so they ease in and out together.
+    private var overlayState: Int {
+        let flags = [model.showsNewProject, model.openChange != nil, model.switcher != nil, model.showsMap, model.showsNotes,
+                     model.showsCommit, model.showsShortcuts, model.showsPalette, model.showsKit]
+        return flags.enumerated().reduce(0) { $0 | ($1.element ? 1 << $1.offset : 0) }
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -19,13 +28,15 @@ struct RootView: View {
                     .modifier(FolderDrop())
                     .frame(width: 250)
                     .background(Palette.panel)
-                    .transition(.move(edge: .leading))
+                    .background { if Palette.glass > 0 { BlurBehindWindow(material: .sidebar) } }
+                    .transition(.move(edge: .leading).combined(with: .opacity))
                 Rectangle().fill(Palette.border).frame(width: 1)
             }
             CodeArea()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Palette.background)
         }
+        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: model.showsSidebar)
         .id(lookID)
         .background(Palette.background)
         .background { if preferences.glass > 0 { BlurBehindWindow().ignoresSafeArea() } }
@@ -39,6 +50,7 @@ struct RootView: View {
             }
         }
         .overlay { overlays }
+        .animation(.spring(response: 0.3, dampingFraction: 0.88), value: overlayState)
         .background { Shortcuts() }
         .background { TrafficLightAligner() }
         .ignoresSafeArea(.container, edges: .top)
@@ -50,14 +62,14 @@ struct RootView: View {
                 Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { model.showsNewProject = false }
                 NewProjectSheet(isPresented: $model.showsNewProject)
             }
-            .transition(.opacity)
+            .transition(.opacity.combined(with: .scale(scale: 0.98)))
         }
         if let open = model.openChange {
             ZStack {
                 Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { model.openChange = nil }
                 DiffSheet(open: open)
             }
-            .transition(.opacity)
+            .transition(.opacity.combined(with: .scale(scale: 0.98)))
         }
         if let state = model.switcher {
             ZStack {
@@ -74,7 +86,7 @@ struct RootView: View {
                         .position(x: geometry.size.width / 2, y: geometry.size.height / 2 + 10)
                 }
             }
-            .transition(.opacity)
+            .transition(.opacity.combined(with: .scale(scale: 0.98)))
         }
         if model.showsNotes {
             ZStack {
@@ -85,21 +97,21 @@ struct RootView: View {
                         .position(x: geometry.size.width / 2, y: geometry.size.height / 2 + 10)
                 }
             }
-            .transition(.opacity)
+            .transition(.opacity.combined(with: .scale(scale: 0.98)))
         }
         if model.showsCommit {
             ZStack {
                 Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { model.showsCommit = false }
                 CommitSheet(isPresented: $model.showsCommit)
             }
-            .transition(.opacity)
+            .transition(.opacity.combined(with: .scale(scale: 0.98)))
         }
         if model.showsShortcuts {
             ZStack {
                 Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { model.showsShortcuts = false }
                 ShortcutsSheet(isPresented: $model.showsShortcuts)
             }
-            .transition(.opacity)
+            .transition(.opacity.combined(with: .scale(scale: 0.98)))
         }
         if model.showsPalette || model.showsKit {
             ZStack(alignment: .top) {
@@ -115,16 +127,19 @@ struct RootView: View {
                     KitBrowser(isPresented: $model.showsKit).padding(.top, 60)
                 }
             }
-            .transition(.opacity)
+            .transition(.opacity.combined(with: .scale(scale: 0.98)))
         }
     }
 }
 
 /// The desktop behind the window, blurred: what shows through when the surfaces are glass.
 struct BlurBehindWindow: NSViewRepresentable {
+    /// `.hudWindow` is the dark body of the window; `.sidebar` is a lighter, livelier glass for the side columns.
+    var material: NSVisualEffectView.Material = .hudWindow
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .hudWindow
+        view.material = material
         view.blendingMode = .behindWindow
         view.state = .active
         return view

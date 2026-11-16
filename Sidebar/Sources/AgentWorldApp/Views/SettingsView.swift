@@ -107,7 +107,7 @@ struct TerminalSettings: View {
     private var preview: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("~/Developer/AgentWorld % claude").foregroundStyle(Color(rgb: Theme.text))
-            Text("✻ Thinking… reading 12 files").foregroundStyle(Palette.claude)
+            Text("✻ Thinking… reading 12 files").foregroundStyle(Palette.accent)
             Text("● swift test — 48 passed").foregroundStyle(Palette.live)
         }
         .font(Font(preferences.terminalFont))
@@ -506,6 +506,20 @@ struct AppearanceSettings: View {
                         Text("Glass").font(.caption).foregroundStyle(.secondary)
                     }
                     .frame(width: 250)
+                }
+                LabeledContent("Highlight") {
+                    HStack(spacing: 10) {
+                        ForEach(Accent.allCases) { accent in
+                            Button { preferences.accent = accent } label: {
+                                Circle()
+                                    .fill(Color(rgb: accent.rgb))
+                                    .frame(width: 18, height: 18)
+                                    .overlay(Circle().stroke(Color.white.opacity(preferences.accent == accent ? 0.9 : 0), lineWidth: 2).padding(-3))
+                            }
+                            .buttonStyle(.plain)
+                            .help(accent.title)
+                        }
+                    }
                 }
                 Picker("Interface text", selection: $preferences.cleanInterface) {
                     Text("Clean: the system font").tag(true)

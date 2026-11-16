@@ -368,12 +368,12 @@ struct PaletteItem: Identifiable {
         for profile in model.profiles where model.executable(for: profile) != nil {
             let name = profile.isCustom ? profile.name : profile.provider.name
             items.append(PaletteItem(id: "launch:\(profile.id)", kind: "launch", title: "New \(name)", subtitle: "in \(folderName)",
-                                     figure: profile.provider.figure, color: Palette.claude, keywords: "start run open new tab", weight: 20) {
+                                     figure: profile.provider.figure, color: Palette.accent, keywords: "start run open new tab", weight: 20) {
                 $0.launch(profile, in: folder)
             })
             if let tab = model.selectedTab, tab.folder == folder, tab.sessions.count < AppModel.maxPanes, !model.showsLauncher {
                 items.append(PaletteItem(id: "pane:\(profile.id)", kind: "split", title: "Add \(name) to this tab",
-                                         subtitle: "next to \(tab.title)", symbol: "plus.rectangle.on.rectangle", color: Palette.claude,
+                                         subtitle: "next to \(tab.title)", symbol: "plus.rectangle.on.rectangle", color: Palette.accent,
                                          keywords: "split pane side tile", weight: 12) { $0.addPane(profile, to: tab) })
             }
         }
@@ -396,7 +396,7 @@ struct PaletteItem: Identifiable {
         // Workspaces.
         for other in model.folders where other != folder {
             items.append(PaletteItem(id: "folder:\(other)", kind: "workspace", title: URL(fileURLWithPath: other).lastPathComponent,
-                                     subtitle: other, symbol: "folder", color: Palette.claude, keywords: "folder project repo cd", weight: 8) {
+                                     subtitle: other, symbol: "folder", color: Palette.accent, keywords: "folder project repo cd", weight: 8) {
                 $0.select(folder: other)
             })
         }
@@ -458,10 +458,10 @@ struct PaletteItem: Identifiable {
         items.append(PaletteItem(id: "act:sidebar", kind: "view", title: model.showsSidebar ? "Hide workspaces" : "Show workspaces",
                                  symbol: "sidebar.left", keywords: "sidebar left column folders", weight: 1) { $0.showsSidebar.toggle() })
         items.append(PaletteItem(id: "act:map", kind: "view", title: "Project map", subtitle: "every file as a dot, linked to the ones it uses",
-                                 symbol: "point.3.connected.trianglepath.dotted", color: Palette.claude,
+                                 symbol: "point.3.connected.trianglepath.dotted", color: Palette.accent,
                                  keywords: "graph dependencies imports files structure architecture", weight: 2) { $0.openProjectMap() })
         items.append(PaletteItem(id: "act:memory", kind: "view", title: "Memory", subtitle: "the notes every agent CLI shares, with links and a graph",
-                                 symbol: "brain", color: Palette.claude,
+                                 symbol: "brain", color: Palette.accent,
                                  keywords: "notes vault knowledge remember wiki obsidian", weight: 2) { $0.openNotes() })
         for note in model.workspaceMemory.prefix(40) {
             items.append(PaletteItem(id: "note:\(note.id)", kind: "note", title: note.name, subtitle: note.description,

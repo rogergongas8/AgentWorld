@@ -92,7 +92,7 @@ struct UsagePopover: View {
                         ZStack(alignment: .bottom) {
                             Color.clear
                             UnevenTopRounded(radius: 4)
-                                .fill(Palette.claude.opacity(hoveredDay == nil || hoveredDay == day ? 1 : 0.45))
+                                .fill(Palette.accent.opacity(hoveredDay == nil || hoveredDay == day ? 1 : 0.45))
                                 .frame(height: total == 0 ? 0 : max(3, 72 * CGFloat(total) / CGFloat(peak)))
                         }
                         .frame(height: 72)

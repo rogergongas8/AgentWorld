@@ -59,7 +59,7 @@ struct WelcomeWorkspaces: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionTitle(title: "Your workspaces", color: Palette.claude)
+            SectionTitle(title: "Your workspaces", color: Palette.accent)
             Text("A workspace is a project folder. Its CLIs, tabs and conversations stay with it, and come back next time you open the app.")
                 .font(.mono(11))
                 .foregroundStyle(Palette.muted)
@@ -131,7 +131,7 @@ struct MakeItYours: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 7) {
                 Image(systemName: done ? "checkmark.circle.fill" : symbol)
-                    .foregroundStyle(done ? Palette.live : Palette.claude)
+                    .foregroundStyle(done ? Palette.live : Palette.accent)
                 Text(title).font(.mono(11.5, .semibold)).foregroundStyle(Palette.cream)
                     .lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
@@ -171,7 +171,7 @@ struct SuggestionCard: View {
             model.addFolder(folder.path)
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: "folder").foregroundStyle(Palette.claude)
+                Image(systemName: "folder").foregroundStyle(Palette.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(URL(fileURLWithPath: folder.path).lastPathComponent).font(.mono(12, .semibold)).foregroundStyle(Palette.cream)
                     Text(folder.clis.joined(separator: " · ")).font(.mono(9.5)).foregroundStyle(Palette.faint).lineLimit(1)

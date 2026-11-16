@@ -156,7 +156,7 @@ struct StatusList: View {
                     Button { open(nil) } label: {
                         HStack(spacing: 8) {
                             Text("No sessions open").foregroundStyle(Palette.muted)
-                            Text("Open AgentWorld").foregroundStyle(Palette.claude)
+                            Text("Open AgentWorld").foregroundStyle(Palette.accent)
                         }
                         .font(.mono(11.5))
                         .frame(maxWidth: .infinity)

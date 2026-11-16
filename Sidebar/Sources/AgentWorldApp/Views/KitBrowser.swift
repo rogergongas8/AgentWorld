@@ -182,7 +182,7 @@ struct KitList: View {
                              plugin.commands.isEmpty ? nil : "\(plugin.commands.count) commands", plugin.mcpServers.isEmpty ? nil : "\(plugin.mcpServers.count) MCP",
                              plugin.hasHooks ? "hooks" : nil].compactMap { $0 }
                 return KitEntry(id: "p:" + plugin.name, title: plugin.name, detail: plugin.description.map(SkillCategory.summarize),
-                                badge: plugin.version.map { "v" + $0 }, scope: .plugin, path: nil, invocation: nil, color: Palette.claude,
+                                badge: plugin.version.map { "v" + $0 }, scope: .plugin, path: nil, invocation: nil, color: Palette.accent,
                                 extra: parts.joined(separator: " · "))
             }
         case .commands:

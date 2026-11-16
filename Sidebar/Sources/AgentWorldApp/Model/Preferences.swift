@@ -35,6 +35,8 @@ final class Preferences: ObservableObject {
 
     /// 0 solid … 1 glass: the window lets the blurred desktop through.
     @Published var glass: Double { didSet { defaults.set(glass, forKey: "glass"); Palette.glass = glass; terminalLookChanged() } }
+    /// The highlight color: Claude's orange, or another.
+    @Published var accent: Accent { didSet { defaults.set(accent.rawValue, forKey: "accent"); Palette.accentChoice = accent } }
     /// The system's own face for the interface, or the monospaced terminal one.
     @Published var cleanInterface: Bool { didSet { defaults.set(cleanInterface, forKey: "cleanInterface"); Font.cleanInterface = cleanInterface } }
 
@@ -103,6 +105,7 @@ final class Preferences: ObservableObject {
             "showsIsland": true,
             "glass": 0.0,
             "cleanInterface": true,
+            "accent": "orange",
             "checksPullRequests": true,
             "terminalFont": "",
             "terminalFontSize": 13.0,
@@ -125,6 +128,7 @@ final class Preferences: ObservableObject {
         showsIsland = defaults.bool(forKey: "showsIsland")
         glass = defaults.double(forKey: "glass")
         cleanInterface = defaults.bool(forKey: "cleanInterface")
+        accent = Accent(rawValue: defaults.string(forKey: "accent") ?? "") ?? .orange
         checksPullRequests = defaults.bool(forKey: "checksPullRequests")
         fontName = defaults.string(forKey: "terminalFont") ?? ""
         fontSize = defaults.double(forKey: "terminalFontSize")
@@ -143,6 +147,7 @@ final class Preferences: ObservableObject {
         teachesMemory = defaults.bool(forKey: "teachesMemory")
         Palette.glass = glass
         Font.cleanInterface = cleanInterface
+        Palette.accentChoice = accent
     }
 
     static var suggestedProjectsFolder: String {

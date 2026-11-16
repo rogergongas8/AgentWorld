@@ -28,7 +28,7 @@ struct LauncherView: View {
                 VStack(spacing: 22) {
                     VStack(spacing: 6) {
                         FaceRow()
-                        (Text("Welcome to ").foregroundColor(Palette.cream) + Text("AgentWorld").foregroundColor(Palette.claude))
+                        (Text("Welcome to ").foregroundColor(Palette.cream) + Text("AgentWorld").foregroundColor(Palette.accent))
                             .font(.mono(22, .bold))
                         Text("Your agent CLIs, side by side, in the projects you work on.")
                             .font(.mono(12))
@@ -50,7 +50,7 @@ struct LauncherView: View {
             VStack(spacing: 22) {
                 VStack(spacing: 6) {
                     FaceRow()
-                    (Text("Start coding in ").foregroundColor(Palette.cream) + Text(model.workspaceName(folder)).foregroundColor(Palette.claude))
+                    (Text("Start coding in ").foregroundColor(Palette.cream) + Text(model.workspaceName(folder)).foregroundColor(Palette.accent))
                         .font(.mono(22, .bold))
                     Text(picking ? "Pick up to \(AppModel.maxPanes) (the same CLI more than once is fine), then launch them tiled in one tab."
                                  : "Pick an agent. It runs in a real terminal right here, in this folder.")
@@ -117,7 +117,7 @@ struct LauncherView: View {
                         } label: {
                             Label("Launch more than one… (up to \(AppModel.maxPanes), tiled)", systemImage: "square.grid.2x2")
                                 .font(.mono(12))
-                                .foregroundStyle(Palette.claude)
+                                .foregroundStyle(Palette.accent)
                         }
                         .buttonStyle(.plain)
                     }
@@ -400,7 +400,7 @@ struct GridLaunchButton: View {
                 Image(systemName: "square.grid.3x3.fill").font(.system(size: 12))
                 Text("Grid").font(.mono(12, .semibold))
             }
-            .foregroundStyle(hovering || showing ? Palette.cream : Palette.claude)
+            .foregroundStyle(hovering || showing ? Palette.cream : Palette.accent)
             .padding(.horizontal, 10)
             .frame(height: 28)
             .background(RoundedRectangle(cornerRadius: 7).fill(hovering || showing ? Palette.hover : Palette.raised))
@@ -444,7 +444,7 @@ struct GridPicker: View {
                         ForEach(0..<Self.side, id: \.self) { column in
                             let lit = shape.map { row < $0.rows && column < $0.columns } ?? false
                             RoundedRectangle(cornerRadius: 4)
-                                .fill(lit ? (profile?.provider.swiftColor ?? Palette.claude).opacity(0.85) : Palette.raised)
+                                .fill(lit ? (profile?.provider.swiftColor ?? Palette.accent).opacity(0.85) : Palette.raised)
                                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(lit ? Color.clear : Palette.border))
                                 .frame(width: Self.cell, height: Self.cell)
                                 .contentShape(Rectangle())

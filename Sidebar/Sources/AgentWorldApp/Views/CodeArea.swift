@@ -25,8 +25,11 @@ struct CodeArea: View {
                     InspectorView(panel: model.panel, session: model.panelSession, folder: model.selectedFolder)
                         .frame(width: 340)
                         .background(Palette.panel)
+                        .background { if Palette.glass > 0 { BlurBehindWindow(material: .sidebar) } }
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
+            .animation(.spring(response: 0.34, dampingFraction: 0.86), value: model.showsInspector)
         }
     }
 }
@@ -68,7 +71,7 @@ struct TabStrip: View {
                 Spacer().frame(width: fullScreen ? 8 : 74)
                 SidebarToggle().frame(height: TabChip.height)
                 HStack(spacing: 6) {
-                    Image(systemName: "folder.fill").foregroundStyle(Palette.claude)
+                    Image(systemName: "folder.fill").foregroundStyle(Palette.accent)
                     Text(model.workspaceName(model.selectedFolder)).foregroundStyle(Palette.cream).lineLimit(1)
                 }
                 .font(.mono(12, .semibold))
@@ -187,7 +190,7 @@ struct TabChip: View {
 
     var body: some View {
         let selected = model.selectedTabID == tab.id && !model.showsLauncher
-        let accent = tab.sessions.first?.provider.swiftColor ?? Palette.claude
+        let accent = tab.sessions.first?.provider.swiftColor ?? Palette.accent
         HStack(spacing: 8) {
             if let lead = tab.sessions.first {
                 TabFace(session: lead).frame(width: 16, height: 10)

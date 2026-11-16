@@ -45,7 +45,7 @@ struct PanelStage: View {
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(accent.opacity(0.25)))
     }
 
-    private var accent: Color { session?.provider.swiftColor ?? Palette.claude }
+    private var accent: Color { session?.provider.swiftColor ?? Palette.accent }
 
     // MARK: - Scene
 
@@ -326,9 +326,8 @@ struct SessionMeta: View {
                 .help("How much of the conversation's memory (context window) is used. Near full, the CLI starts forgetting early details.")
             }
         } else {
-            Text(isAgent ? "Session details show up after the first prompt." : " ")
-                .font(.mono(10))
-                .foregroundStyle(Palette.faint)
+            // Nothing to say before the first prompt: the line keeps its height, not a hint to read.
+            Color.clear
                 .frame(maxHeight: .infinity, alignment: .topLeading)
         }
     }

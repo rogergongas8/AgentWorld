@@ -90,6 +90,10 @@ using each CLI's own features rather than Claude-only logic.
 - **Appearance** (Settings): a glass window that lets the blurred desktop
   through (terminals included), and a clean interface font (the system's) next
   to the old monospaced one; code, paths and diffs stay monospaced.
+- **Glass, finished**: surfaces that lift toward white, hairlines of light, a lit
+  top edge, a lighter material for the side columns than for the terminals, a
+  choice of highlight color (Settings › Appearance), and panels and sheets that
+  ease in with a spring.
 - **Saved prompts** (Settings › Prompts, ⌘K › Prompts) and **search inside past
   conversations** from ⌘K, with a snippet of what matched.
 

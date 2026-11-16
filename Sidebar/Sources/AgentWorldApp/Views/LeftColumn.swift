@@ -130,7 +130,7 @@ struct FolderRow: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: selected ? "folder.fill" : "folder")
-                    .foregroundStyle(selected ? Palette.claude : Palette.muted)
+                    .foregroundStyle(selected ? Palette.accent : Palette.muted)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
                         Text(model.workspaceName(folder))
