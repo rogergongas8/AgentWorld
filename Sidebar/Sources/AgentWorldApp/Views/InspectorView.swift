@@ -27,6 +27,7 @@ struct InspectorView: View {
                 .padding(.top, 12)
             if panel.section == .changes {
                 MiniMap().padding(.horizontal, 12).padding(.top, 8)
+                PullRequestCard(folder: model.selectedFolder).padding(.horizontal, 12).padding(.top, 8)
                 WorktreeList(folder: model.selectedFolder).padding(.horizontal, 12).padding(.top, 8)
             }
             if panel.searching || !panel.query.isEmpty {

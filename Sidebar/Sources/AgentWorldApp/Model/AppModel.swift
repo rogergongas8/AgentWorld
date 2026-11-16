@@ -64,6 +64,8 @@ final class AppModel: ObservableObject {
     @Published var showsKit = false
     /// The terminal that had the keyboard when ⌘K opened: skills go there.
     weak var paletteTarget: TerminalSession?
+    /// Instructions you keep to send again (⌘K › Prompts, and Settings).
+    @Published var prompts: [SavedPrompt] = SavedPrompts.load() { didSet { if prompts != oldValue { SavedPrompts.save(prompts) } } }
     /// Text the palette opens with (test hook, and "search the project" links).
     var paletteSeed: String?
     @Published var profiles: [LaunchProfile] = LaunchProfile.defaults
@@ -84,6 +86,14 @@ final class AppModel: ObservableObject {
     /// Workspace → conversations its CLIs keep on disk, for ⌘K's History.
     @Published var history: [String: [PastSession]] = [:]
     var historyReadAt: [String: Date] = [:]
+    /// What the typed ⌘K query finds inside past conversations: session id → a snippet.
+    @Published var historyMatches: [String: String] = [:]
+    var historyQuery = ""
+    var historySearch: Task<Void, Never>?
+    /// Workspace → the pull request of its current branch, when it has one.
+    @Published var pullRequests: [String: PullRequest] = [:]
+    var pullRequestsReadAt: [String: Date] = [:]
+    @Published var onGitHub: [String: Bool] = [:]
     /// Tokens by CLI and day, refreshed every 30 s.
     @Published var usage: UsageSummary?
     let usageLedger = UsageLedger()
@@ -200,6 +210,7 @@ final class AppModel: ObservableObject {
         if ticks % 2 == 1 { deliverMessages(now: date) }
         // The workspace on screen every 2 s, and any other where agents work.
         if ticks % 8 == 2 { refreshWorktrees(selectedFolder) }
+        if ticks % 8 == 6 { refreshPullRequest(selectedFolder) }
         if ticks % 4 == 0 {
             refreshChanges(selectedFolder)
             for folder in Set(allSessions.filter { $0.status.tone == .busy && $0.folder != selectedFolder }.map(\.folder)) {
@@ -307,9 +318,10 @@ final class AppModel: ObservableObject {
                 resumeID: String? = nil) -> TerminalSession? {
         guard let executable = executable(for: profile) else { return nil }
         // A resumed conversation goes on where it was held, not in a new worktree.
+        let isolation = resumeID == nil ? isolationForLaunch(profile, in: folder) : nil
         let session = TerminalSession(profile: profile, executable: executable, folder: folder, agentName: agentName,
                                       typing: typing, submitTyping: submitTyping, resumeID: resumeID,
-                                      worktree: resumeID == nil ? worktreeForLaunch(profile, in: folder) : nil)
+                                      worktree: isolation?.worktree, setup: isolation?.setup)
         let tab = TerminalTab(folder: folder, sessions: [session])
         tabs.append(tab)
         selectedTabID = tab.id
@@ -321,7 +333,10 @@ final class AppModel: ObservableObject {
 
     func launchTogether(_ chosen: [LaunchProfile], in folder: String) {
         let sessions = chosen.prefix(Self.maxPanes).compactMap { profile in
-            executable(for: profile).map { TerminalSession(profile: profile, executable: $0, folder: folder, worktree: worktreeForLaunch(profile, in: folder)) }
+            executable(for: profile).map { executable in
+                let isolation = isolationForLaunch(profile, in: folder)
+                return TerminalSession(profile: profile, executable: executable, folder: folder, worktree: isolation?.worktree, setup: isolation?.setup)
+            }
         }
         guard !sessions.isEmpty else { return }
         let tab = TerminalTab(folder: folder, sessions: sessions)

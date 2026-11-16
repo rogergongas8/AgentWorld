@@ -27,7 +27,15 @@ happened. AgentWorld makes that a built-in feature instead of a habit:
   of them edit the same file.
 - **Agents working apart.** Switch on "Isolate agents" and each one gets its
   own git worktree and branch, so two never edit the same file. Their work
-  comes back as ordinary changes to review, commit or discard.
+  comes back as ordinary changes to review, commit or discard. Per project you
+  can say what a new worktree needs (files to copy, folders to link, a setup
+  command), since git doesn't carry `.env` or `node_modules`.
+- **Review block by block.** Undo one agent's changes, one file, or a single
+  block of a diff. The branch's pull request and its checks show in the same
+  panel, and one click pushes and opens GitHub's page for a new one.
+- **Pick up where you left off.** ⌘K finds past Claude Code and Codex
+  conversations of the project, by what was said and not only how it began,
+  and reopens them; saved prompts live there too.
 - **See what happened.** Uncommitted files, which agent touched each one, and
   the diff, whichever CLI it was.
 
@@ -73,7 +81,10 @@ local socket.
 On privacy: the app's own source contains no networking code and no telemetry,
 so it makes no network requests of its own. The CLIs you run inside it, and
 `git` when you clone or push from it, talk to their own services as usual.
-Shared notes are plain Markdown files on your disk.
+Shared notes are plain Markdown files on your disk. The one thing the app asks
+of the network itself is the branch's pull request status, through the `gh`
+command you already use (and only on GitHub repositories; switch it off in
+Settings).
 
 ## Install
 

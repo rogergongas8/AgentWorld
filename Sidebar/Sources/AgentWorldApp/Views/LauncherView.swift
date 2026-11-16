@@ -108,7 +108,10 @@ struct LauncherView: View {
                         .disabled(pickedCount == 0)
                     } else {
                         GridLaunchButton(folder: folder)
-                        if model.git[folder] != nil { IsolateToggle() }
+                        if model.git[folder] != nil {
+                            IsolateToggle()
+                            WorktreeSetupButton(folder: folder)
+                        }
                         Button {
                             picking = true
                         } label: {

@@ -67,6 +67,63 @@ import Testing
         #expect(GitChanges.read(folder.path) == nil)
     }
 
+    @Test func preparesAWorktreeWithIgnoredFiles() throws {
+        let repo = try repository()
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("aw-prep-\(UUID().uuidString)", isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: repo)
+            try? FileManager.default.removeItem(at: home)
+        }
+        try ".env\nnode_modules/\n".write(to: repo.appendingPathComponent(".gitignore"), atomically: true, encoding: .utf8)
+        try "SECRET=1\n".write(to: repo.appendingPathComponent(".env"), atomically: true, encoding: .utf8)
+        try FileManager.default.createDirectory(at: repo.appendingPathComponent("node_modules/dep"), withIntermediateDirectories: true)
+        try "x".write(to: repo.appendingPathComponent("node_modules/dep/index.js"), atomically: true, encoding: .utf8)
+        GitChanges.run(["add", "."], in: repo.path)
+        GitChanges.run(["commit", "-q", "-m", "start"], in: repo.path)
+        let worktree = try GitWorktrees.add(root: repo.path, prefix: "claude", base: home).get()
+
+        let problems = GitWorktrees.prepare(worktree, root: repo.path, entries: [".env", "node_modules/", "missing.txt", "../outside", "/etc/passwd"])
+        #expect(problems.count == 2)   // the two paths that leave the project
+        let wt = URL(fileURLWithPath: worktree.path)
+        #expect(try String(contentsOf: wt.appendingPathComponent(".env"), encoding: .utf8) == "SECRET=1\n")
+        // A link, not a copy: the folder is the project's own.
+        #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: wt.appendingPathComponent("node_modules").path)) == repo.appendingPathComponent("node_modules").path)
+        #expect(FileManager.default.fileExists(atPath: wt.appendingPathComponent("node_modules/dep/index.js").path))
+        // Ignored files don't count as changes of the worktree.
+        #expect(GitChanges.read(worktree.path)?.changes.isEmpty == true)
+        #expect(GitWorktrees.remove(worktree, root: repo.path) == nil)
+    }
+
+    @Test func discardsOneBlockOfAFile() throws {
+        let repo = try repository()
+        defer { try? FileManager.default.removeItem(at: repo) }
+        let original = (1...40).map { "line \($0)" }.joined(separator: "\n") + "\n"
+        try original.write(to: repo.appendingPathComponent("long.txt"), atomically: true, encoding: .utf8)
+        GitChanges.run(["add", "."], in: repo.path)
+        GitChanges.run(["commit", "-q", "-m", "start"], in: repo.path)
+        // Two edits far apart: two blocks.
+        let edited = original.replacingOccurrences(of: "line 3\n", with: "three\n").replacingOccurrences(of: "line 37\n", with: "thirty-seven\n")
+        try edited.write(to: repo.appendingPathComponent("long.txt"), atomically: true, encoding: .utf8)
+
+        let change = try #require(GitChanges.read(repo.path)).changes[0]
+        let parts = GitChanges.splitDiff(GitChanges.diff(change, root: repo.path))
+        #expect(parts.hunks.count == 2)
+        #expect(parts.hunks[0].contains("+three"))
+
+        // The first block goes back; the second stays.
+        #expect(GitChanges.discardHunk(0, of: change, root: repo.path) == nil)
+        let now = try String(contentsOf: repo.appendingPathComponent("long.txt"), encoding: .utf8)
+        #expect(now.contains("line 3\n") && !now.contains("three"))
+        #expect(now.contains("thirty-seven"))
+        let left = GitChanges.splitDiff(GitChanges.diff(try #require(GitChanges.read(repo.path)).changes[0], root: repo.path))
+        #expect(left.hunks.count == 1)
+
+        // A block that no longer exists is refused, not guessed at.
+        #expect(GitChanges.discardHunk(5, of: change, root: repo.path) != nil)
+        #expect(GitChanges.discardHunk(0, of: try #require(GitChanges.read(repo.path)).changes[0], root: repo.path) == nil)
+        #expect(GitChanges.read(repo.path)?.changes.isEmpty == true)
+    }
+
     @Test func discardPutsFilesBackAsInHead() throws {
         let repo = try repository()
         defer { try? FileManager.default.removeItem(at: repo) }

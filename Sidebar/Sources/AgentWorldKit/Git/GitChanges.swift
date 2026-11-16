@@ -51,6 +51,37 @@ public enum GitChanges {
         return head.isEmpty ? (run(["diff", "--no-color", "--cached", "--", change.path], in: root) ?? "") : head
     }
 
+    /// A file's diff cut into its header ("diff --git" … "+++") and its blocks, each from "@@" to the next.
+    static func splitDiff(_ diff: String) -> (header: String, hunks: [String]) {
+        var header: [Substring] = []
+        var hunks: [[Substring]] = []
+        for line in diff.split(separator: "\n", omittingEmptySubsequences: false) {
+            if line.hasPrefix("@@") { hunks.append([line]) }
+            else if hunks.isEmpty { header.append(line) }
+            else { hunks[hunks.count - 1].append(line) }
+        }
+        let join: ([Substring]) -> String = { $0.joined(separator: "\n") }
+        // A diff ends with a newline: the last block's empty tail is not part of it.
+        return (join(header) + "\n", hunks.map { block in
+            var lines = block
+            while lines.last?.isEmpty == true { lines.removeLast() }
+            return join(lines) + "\n"
+        })
+    }
+
+    /// Undoes one block of a modified file's diff (the `index`th, from 0), leaving
+    /// the rest of the file's changes alone. Returns git's complaint, nil on success.
+    public static func discardHunk(_ index: Int, of change: FileChange, root: String) -> String? {
+        guard change.kind == .modified else { return "Only a modified file can be undone block by block." }
+        let parts = splitDiff(diff(change, root: root))
+        guard parts.hunks.indices.contains(index) else { return "The file changed since you opened it: look at it again." }
+        let patch = FileManager.default.temporaryDirectory.appendingPathComponent("aw-hunk-\(UUID().uuidString).patch")
+        defer { try? FileManager.default.removeItem(at: patch) }
+        do { try (parts.header + parts.hunks[index]).write(to: patch, atomically: true, encoding: .utf8) }
+        catch { return error.localizedDescription }
+        return runReporting(["apply", "-R", "--recount", "--whitespace=nowarn", patch.path], in: root)
+    }
+
     /// Stages everything and commits it with `message`, then pushes when
     /// asked. Returns git's complaint on failure, nil when it all worked.
     public static func commit(root: String, message: String, push: Bool) -> String? {

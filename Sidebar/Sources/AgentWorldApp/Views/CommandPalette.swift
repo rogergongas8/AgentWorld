@@ -36,7 +36,10 @@ struct CommandPalette: View {
                     .foregroundStyle(Palette.cream)
                     .focused($focused)
                     .onSubmit { run(rows) }
-                    .onChange(of: query) { _ in selection = 0 }
+                    .onChange(of: query) { value in
+                        selection = 0
+                        model.searchHistory(PaletteScope.parse(value, default: scope).1, in: model.selectedFolder)
+                    }
                 Text("esc").font(.mono(10)).foregroundStyle(Palette.faint)
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Palette.border))
@@ -199,7 +202,7 @@ struct CommandPalette: View {
 
 /// The palette's sections, each with a tab and (some) a prefix you can type.
 enum PaletteScope: String, CaseIterable, Identifiable, Hashable {
-    case all, terminals, launch, history, workspaces, agents, skills, files, git, actions
+    case all, terminals, launch, history, prompts, workspaces, agents, skills, files, git, actions
 
     var id: String { rawValue }
 
@@ -209,6 +212,7 @@ enum PaletteScope: String, CaseIterable, Identifiable, Hashable {
         case .terminals: "Terminals"
         case .launch: "Launch"
         case .history: "History"
+        case .prompts: "Prompts"
         case .workspaces: "Workspaces"
         case .agents: "Agents"
         case .skills: "Skills"
@@ -224,6 +228,7 @@ enum PaletteScope: String, CaseIterable, Identifiable, Hashable {
         case .terminals: "terminal"
         case .launch: "play.fill"
         case .history: "clock.arrow.circlepath"
+        case .prompts: "text.quote"
         case .workspaces: "folder"
         case .agents: "person.2"
         case .skills: "book.closed"
@@ -239,6 +244,7 @@ enum PaletteScope: String, CaseIterable, Identifiable, Hashable {
         case .terminals: "Jump to a terminal…"
         case .launch: "Open a CLI or a saved crew…"
         case .history: "Pick up a past conversation…"
+        case .prompts: "Send one of your saved prompts…"
         case .workspaces: "Switch workspace…"
         case .agents: "Chat with an agent…"
         case .skills: "Use a skill or slash command…"
@@ -264,6 +270,7 @@ enum PaletteScope: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .terminals: 6
         case .history: 3
+        case .prompts: 3
         case .files: 0
         default: 4
         }
@@ -334,6 +341,7 @@ struct PaletteItem: Identifiable {
         case "terminal": .terminals
         case "launch", "split", "crew": .launch
         case "resume": .history
+        case "prompt": .prompts
         case "workspace": .workspaces
         case "agent": .agents
         case "skill", "command": .skills
@@ -402,12 +410,23 @@ struct PaletteItem: Identifiable {
             })
         }
 
+        // Your saved prompts, typed into the terminal you're in (you add the rest and press return).
+        for prompt in model.prompts {
+            items.append(PaletteItem(id: "prompt:\(prompt.id)", kind: "prompt", title: prompt.title, subtitle: prompt.text,
+                                     symbol: "text.quote", color: Palette.agent, keywords: "prompt saved instruction " + prompt.text, weight: 2) { model in
+                model.paletteTarget?.type(prompt.text)
+            })
+        }
+
         // Conversations from other days, to pick up with the CLI's own resume.
         for (index, past) in model.pastSessions(in: folder).enumerated() {
             let provider = model.provider(of: past)
+            let said = model.historyMatches[past.id]
             items.append(PaletteItem(id: "resume:\(past.id)", kind: "resume", title: past.title,
-                                     subtitle: "\(provider.name) · \(AppModel.ago(past.lastUsed))", figure: provider.figure,
-                                     color: provider.swiftColor, keywords: "history resume continue past session conversation", weight: index < 3 ? 2 : 1) {
+                                     subtitle: "\(provider.name) · \(AppModel.ago(past.lastUsed))" + (said.map { " · …\($0)…" } ?? ""), figure: provider.figure,
+                                     color: provider.swiftColor,
+                                     keywords: "history resume continue past session conversation " + (said == nil ? "" : model.historyQuery),
+                                     weight: index < 3 ? 2 : 1) {
                 $0.resume(past, in: folder)
             })
         }

@@ -10,12 +10,15 @@ public struct PastSession: Sendable, Equatable, Identifiable {
     /// How it began: your first prompt, on one line.
     public let title: String
     public let lastUsed: Date
+    /// The CLI's transcript of it, for searching what was said.
+    public let file: URL?
 
-    public init(id: String, source: Source, title: String, lastUsed: Date) {
+    public init(id: String, source: Source, title: String, lastUsed: Date, file: URL? = nil) {
         self.id = id
         self.source = source
         self.title = title
         self.lastUsed = lastUsed
+        self.file = file
     }
 }
 
@@ -33,7 +36,7 @@ public enum SessionHistory {
         guard let directory = ProjectSlug.sessionDirectory(forCwd: cwd, projectsRoot: root) else { return [] }
         return newest(jsonlFiles(in: directory, deep: false), limit).compactMap { file, date in
             guard let title = firstPrompt(in: file, text: claudePrompt) else { return nil }
-            return PastSession(id: file.deletingPathExtension().lastPathComponent, source: .claude, title: title, lastUsed: date)
+            return PastSession(id: file.deletingPathExtension().lastPathComponent, source: .claude, title: title, lastUsed: date, file: file)
         }
     }
 
@@ -56,11 +59,57 @@ public enum SessionHistory {
             // The file name ends in the session's UUID, when the header didn't give it.
             let name = file.deletingPathExtension().lastPathComponent
             if matches, let title, let id = id ?? (name.count >= 36 ? String(name.suffix(36)) : nil) {
-                found.append(PastSession(id: id, source: .codex, title: title, lastUsed: date))
+                found.append(PastSession(id: id, source: .codex, title: title, lastUsed: date, file: file))
                 if found.count == limit { break }
             }
         }
         return found
+    }
+
+    /// What was said in `sessions` that has every word of `query` in one message, as a short
+    /// snippet around the first word, by session id. It reads the transcripts
+    /// whole, so it belongs off the main thread.
+    public static func search(_ query: String, in sessions: [PastSession], limit: Int = 12) -> [String: String] {
+        let words = query.lowercased().split(separator: " ").map(String.init).filter { !$0.isEmpty }
+        guard !words.isEmpty else { return [:] }
+        var found: [String: String] = [:]
+        for session in sessions {
+            // Mapped, not read in: long sessions run to tens of megabytes.
+            guard let file = session.file, let data = try? Data(contentsOf: file, options: .alwaysMapped), data.count < 80_000_000 else { continue }
+            for line in data.split(separator: 10) {
+                // A line with an image in it is huge and has no words worth finding.
+                guard line.count < 300_000, String(decoding: line, as: UTF8.self).lowercased().containsAll(words) else { continue }
+                guard let object = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any] else { continue }
+                if let snippet = messageTexts(object).lazy.compactMap({ snippet(of: words, in: $0) }).first {
+                    found[session.id] = snippet
+                    break
+                }
+            }
+            if found.count >= limit { break }
+        }
+        return found
+    }
+
+    /// The text of one transcript line, whichever CLI wrote it.
+    private static func messageTexts(_ object: [String: Any]) -> [String] {
+        func texts(_ content: Any?) -> [String] {
+            if let text = content as? String { return [text] }
+            return (content as? [[String: Any]])?.compactMap { $0["text"] as? String } ?? []
+        }
+        // Only what you and the agent said: not the instructions the CLI injects around it.
+        let spoken: ([String]) -> [String] = { $0.filter(isPrompt) }
+        if let message = object["message"] as? [String: Any], object["isMeta"] as? Bool != true { return spoken(texts(message["content"])) }   // Claude Code
+        if let payload = object["payload"] as? [String: Any], payload["type"] as? String == "message",
+           ["user", "assistant"].contains(payload["role"] as? String ?? "") { return spoken(texts(payload["content"])) }   // Codex
+        return []
+    }
+
+    private static func snippet(of words: [String], in text: String) -> String? {
+        let lower = text.lowercased()
+        guard words.allSatisfy({ lower.contains($0) }), let range = lower.range(of: words[0]) else { return nil }
+        let start = text.index(range.lowerBound, offsetBy: -40, limitedBy: text.startIndex) ?? text.startIndex
+        let end = text.index(range.upperBound, offsetBy: 50, limitedBy: text.endIndex) ?? text.endIndex
+        return text[start..<end].split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
     }
 
     /// Claude Code: `{"type":"user","message":{"content": "…" | [{"type":"text","text":"…"}]}}`.
@@ -107,4 +156,8 @@ public enum SessionHistory {
     private static func newest(_ files: [(URL, Date)], _ count: Int) -> [(URL, Date)] {
         Array(files.sorted { $0.1 > $1.1 }.prefix(count))
     }
+}
+
+private extension String {
+    func containsAll(_ words: [String]) -> Bool { words.allSatisfy { contains($0) } }
 }

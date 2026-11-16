@@ -175,6 +175,11 @@ enum DebugControl {
                     + "launcher=\(model.showsLauncher) responder=\(String(describing: NSApp.keyWindow?.firstResponder.map { type(of: $0) }))\n"
                 try? line.write(toFile: argument, atomically: true, encoding: .utf8)
             case "palette-close": model.showsPalette = false
+            case "diff":
+                // diff <path>: open that changed file's diff (the first one when no path).
+                let files = model.changes[model.selectedFolder]?.files ?? []
+                if let change = files.first(where: { $0.path == argument || argument.isEmpty }) { model.openDiff(change, in: model.selectedFolder) }
+            case "diff-close": model.openChange = nil
             case "isolate": UserDefaults.standard.set(argument != "off", forKey: AppModel.isolateKey)
             case "worktree-apply", "worktree-remove":
                 // worktree-apply <name> | worktree-remove <name>: what the card's buttons do.

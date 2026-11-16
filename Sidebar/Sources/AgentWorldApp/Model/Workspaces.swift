@@ -13,6 +13,10 @@ struct SavedWorkspace: Codable, Equatable {
     var lastOpened = Date()
     /// What was open last time, to pick up where you left off.
     var panes: [SavedPane] = []
+    /// For agents isolated in worktrees: project paths copied into each new one (linked
+    /// when they end with "/"), and a command run in it before the agent starts.
+    var worktreeCopy: [String]?
+    var worktreeSetup: String?
 
     var displayName: String { name ?? URL(fileURLWithPath: path).lastPathComponent }
 }

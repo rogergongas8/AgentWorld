@@ -111,6 +111,55 @@ public enum GitWorktrees {
         }
     }
 
+    /// Brings what git doesn't carry into a new worktree: each entry of `entries` is a path
+    /// in the project, copied over, or linked when it ends with "/" (`node_modules/`, so a big
+    /// folder isn't duplicated). Missing files are skipped. Returns what couldn't be done.
+    @discardableResult
+    public static func prepare(_ worktree: GitWorktree, root: String, entries: [String]) -> [String] {
+        var problems: [String] = []
+        let fm = FileManager.default
+        for raw in entries {
+            let entry = raw.trimmingCharacters(in: .whitespaces)
+            let link = entry.hasSuffix("/")
+            let path = entry.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+            // Inside the project only: never an absolute path or a way out of it.
+            guard !path.isEmpty, !entry.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
+                if !entry.isEmpty { problems.append("\(entry): only paths inside the project") }
+                continue
+            }
+            let source = URL(fileURLWithPath: root).appendingPathComponent(path)
+            let target = URL(fileURLWithPath: worktree.path).appendingPathComponent(path)
+            guard fm.fileExists(atPath: source.path), !fm.fileExists(atPath: target.path) else { continue }
+            do {
+                try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                if link {
+                    try fm.createSymbolicLink(at: target, withDestinationURL: source)
+                    // "node_modules/" in a .gitignore ignores folders, not a link to one: say so
+                    // in git's own exclude file, shared by every worktree, but only for paths the
+                    // project already ignores, so nothing becomes ignored that wasn't.
+                    if GitChanges.run(["check-ignore", "-q", "--", path], in: root) != nil { exclude("/" + path, root: root) }
+                } else {
+                    try fm.copyItem(at: source, to: target)
+                }
+            } catch {
+                problems.append("\(path): \(error.localizedDescription)")
+            }
+        }
+        return problems
+    }
+
+    /// Adds a line to `info/exclude` of the repository's common git directory, once.
+    private static func exclude(_ line: String, root: String) {
+        guard let common = GitChanges.run(["rev-parse", "--path-format=absolute", "--git-common-dir"], in: root)?
+            .trimmingCharacters(in: .whitespacesAndNewlines), !common.isEmpty else { return }
+        let file = URL(fileURLWithPath: common).appendingPathComponent("info/exclude")
+        let existing = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        guard !existing.split(separator: "\n").contains(Substring(line)) else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let separator = existing.isEmpty || existing.hasSuffix("\n") ? "" : "\n"
+        try? (existing + separator + line + "\n").write(to: file, atomically: true, encoding: .utf8)
+    }
+
     /// What the worktree holds that the project (the checkout at `root`) doesn't.
     public static func summary(_ worktree: GitWorktree, root: String) -> WorktreeSummary {
         var summary = WorktreeSummary()

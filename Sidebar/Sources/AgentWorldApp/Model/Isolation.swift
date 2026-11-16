@@ -18,14 +18,18 @@ extension AppModel {
     /// Whether new agents open in a worktree of their own (the launcher's switch).
     var isolatesAgents: Bool { UserDefaults.standard.bool(forKey: Self.isolateKey) }
 
-    /// A fresh worktree for an agent about to open in `folder`, when isolating
-    /// is on and the folder is a repository; nil to open it in the folder itself.
-    func worktreeForLaunch(_ profile: LaunchProfile, in folder: String) -> GitWorktree? {
+    /// A fresh worktree (prepared as the workspace asks) for an agent about to open in `folder`,
+    /// when isolating is on and the folder is a repository; nil to open it in the folder itself.
+    func isolationForLaunch(_ profile: LaunchProfile, in folder: String) -> (worktree: GitWorktree, setup: String?)? {
         guard isolatesAgents, profile.provider.isAgent, GitInfo.read(folder) != nil else { return nil }
         switch GitWorktrees.add(root: folder, prefix: profile.provider.id) {
         case .success(let worktree):
             refreshWorktrees(folder)
-            return worktree
+            let info = workspaceInfo[folder]
+            let problems = GitWorktrees.prepare(worktree, root: folder, entries: info?.worktreeCopy ?? [])
+            if !problems.isEmpty { tell("Part of \(worktree.name)'s setup was skipped", problems.joined(separator: "\n")) }
+            let setup = info?.worktreeSetup?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return (worktree, setup?.isEmpty == false ? setup : nil)
         case .failure(let failure):
             tell("\(profile.provider.name) opened in the project itself", failure.message)
             return nil
@@ -107,6 +111,23 @@ extension AppModel {
                 if let failure { self.tell("Not everything could be discarded", failure) }
             }
         }
+    }
+
+    /// Asks before undoing a block of a diff; "don't ask again" is remembered.
+    func confirmsDiscardingBlock() -> Bool {
+        let key = "skipDiscardBlockPrompt"
+        guard !UserDefaults.standard.bool(forKey: key) else { return true }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Discard this block?"
+        alert.informativeText = "Its lines go back to the last commit and can't be recovered."
+        alert.addButton(withTitle: "Discard")
+        alert.addButton(withTitle: "Cancel")
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = "Don't ask again"
+        let confirmed = alert.runModal() == .alertFirstButtonReturn
+        if confirmed, alert.suppressionButton?.state == .on { UserDefaults.standard.set(true, forKey: key) }
+        return confirmed
     }
 
     /// The files in `folder` that `session` is known to have changed.

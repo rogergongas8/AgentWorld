@@ -93,7 +93,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
     var store: SessionStore? { feed?.connection == .following ? feed?.store : nil }
 
     init(profile: LaunchProfile, executable: String, folder: String, agentName: String? = nil, typing: String? = nil, submitTyping: Bool = false,
-         resumeID: String? = nil, worktree: GitWorktree? = nil) {
+         resumeID: String? = nil, worktree: GitWorktree? = nil, setup: String? = nil) {
         number = Self.nextNumber
         Self.nextNumber += 1
         self.profile = profile
@@ -132,7 +132,9 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
             args = ["-l", "-i"]
         } else {
             let command = ([executable] + arguments).map(ShellEnvironment.quote).joined(separator: " ")
-            args = ["-l", "-i", "-c", "exec " + command]
+            // A new worktree's setup runs first, in sight: if it fails the agent still starts.
+            let prelude = setup.map { "echo '▸ Setting up the worktree…'; \($0); " } ?? ""
+            args = ["-l", "-i", "-c", prelude + "exec " + command]
         }
         // Who writes to the shared memory from here, and where it lives.
         let control = ["AGENTWORLD_PANE": "\(number)", "AGENTWORLD_SOCKET": ControlServer.socketPath,

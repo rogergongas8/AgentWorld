@@ -14,6 +14,7 @@ struct SettingsView: View {
             TerminalSettings().tabItem { Label("Terminal", systemImage: "terminal") }.tag("terminal")
             CLISettings().tabItem { Label("CLIs", systemImage: "person.2") }.tag("clis")
             NotificationSettings().tabItem { Label("Notifications", systemImage: "bell.badge") }.tag("notifications")
+            PromptSettings().tabItem { Label("Prompts", systemImage: "text.quote") }.tag("prompts")
             MemorySettings().tabItem { Label("Memory", systemImage: "brain") }.tag("memory")
             IntegrationSettings().tabItem { Label("Integrations", systemImage: "puzzlepiece.extension") }.tag("integrations")
             ShortcutSettings().tabItem { Label("Shortcuts", systemImage: "keyboard") }.tag("shortcuts")
@@ -50,6 +51,7 @@ struct GeneralSettings: View {
                 Toggle("Show stories beside a lone terminal", isOn: $preferences.showsStories)
                 Toggle("Show the pixel scene at the top of the right panel", isOn: $preferences.showsPanelScene)
                 Toggle("Show an icon in the menu bar with every session's status", isOn: $preferences.showsIsland)
+                Toggle("Show the branch's pull request and its checks (asks GitHub through gh)", isOn: $preferences.checksPullRequests)
             } footer: {
                 if !preferences.canStartAtLogin {
                     Text("Opening at login needs the installed app (make app), not a bare build.").settingsFootnote()
@@ -484,5 +486,59 @@ struct ShortcutSettings: View {
 private extension Text {
     func settingsFootnote() -> some View {
         font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+
+// MARK: - Prompts
+
+/// Instructions you send often: kept in a plain file, found in ⌘K › Prompts.
+struct PromptSettings: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var selection: UUID?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Prompts you send again and again. Press ⌘K, type a few letters of one and press return: it is typed into the terminal you're in, ready for you to add to it.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 12) {
+                VStack(spacing: 6) {
+                    List(selection: $selection) {
+                        ForEach(model.prompts) { prompt in Text(prompt.title.isEmpty ? "Untitled" : prompt.title).tag(prompt.id) }
+                    }
+                    .frame(width: 190, height: 250)
+                    HStack {
+                        Button { add() } label: { Image(systemName: "plus") }
+                        Button { remove() } label: { Image(systemName: "minus") }.disabled(selection == nil)
+                        Spacer()
+                    }
+                }
+                if let index = model.prompts.firstIndex(where: { $0.id == selection }) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        TextField("Title", text: $model.prompts[index].title)
+                        TextEditor(text: $model.prompts[index].text)
+                            .font(.system(size: 12, design: .monospaced))
+                            .frame(height: 210)
+                            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.secondary.opacity(0.3)))
+                    }
+                } else {
+                    Text("Pick one, or add a new one with +.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: 250)
+                }
+            }
+        }
+        .padding(20)
+        .onAppear { selection = selection ?? model.prompts.first?.id }
+    }
+
+    private func add() {
+        let prompt = SavedPrompt(title: "New prompt", text: "")
+        model.prompts.append(prompt)
+        selection = prompt.id
+    }
+
+    private func remove() {
+        guard let index = model.prompts.firstIndex(where: { $0.id == selection }) else { return }
+        model.prompts.remove(at: index)
+        selection = model.prompts.indices.contains(index) ? model.prompts[index].id : model.prompts.last?.id
     }
 }

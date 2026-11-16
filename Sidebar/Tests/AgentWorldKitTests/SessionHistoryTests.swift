@@ -37,6 +37,13 @@ import Testing
         #expect(Set(sessions.map(\.title)) == ["Fix the cart total, please", "Add taxes"])
         #expect(sessions.first { $0.source == .claude }?.id == "aaaa-1111")
         #expect(sessions.first { $0.source == .codex }?.id == id)
+        // What was said, not only how it began.
+        let hits = SessionHistory.search("cart total", in: sessions)
+        #expect(hits.keys.contains("aaaa-1111"))
+        #expect(hits["aaaa-1111"]?.lowercased().contains("cart") == true)
+        #expect(SessionHistory.search("taxes", in: sessions).keys.contains(id))
+        #expect(SessionHistory.search("nothing like this", in: sessions).isEmpty)
+        #expect(SessionHistory.search("rules", in: sessions).isEmpty)   // developer text of a rollout isn't a message to search
         #expect(SessionHistory.sessions(cwd: "/nowhere", claudeRoot: root.appendingPathComponent("claude"), codexRoot: root.appendingPathComponent("codex")).isEmpty)
     }
 }

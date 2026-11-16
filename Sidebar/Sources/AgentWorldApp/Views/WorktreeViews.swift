@@ -27,6 +27,85 @@ struct IsolateToggle: View {
     }
 }
 
+/// The gear beside the switch: what a new worktree needs that git doesn't carry.
+struct WorktreeSetupButton: View {
+    @EnvironmentObject private var model: AppModel
+    let folder: String
+    @State private var showing = false
+    @State private var hovering = false
+
+    var body: some View {
+        Button { showing.toggle() } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 12))
+                .foregroundStyle(hovering || showing ? Palette.cream : Palette.muted)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7).fill(hovering || showing ? Palette.hover : Palette.raised))
+                .overlay(RoundedRectangle(cornerRadius: 7).stroke(Palette.border))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("What each isolated agent's worktree needs: files to copy, a setup command")
+        .popover(isPresented: $showing, arrowEdge: .bottom) {
+            WorktreeSetupForm(folder: folder).environmentObject(model)
+        }
+    }
+}
+
+struct WorktreeSetupForm: View {
+    @EnvironmentObject private var model: AppModel
+    let folder: String
+    @State private var copy = ""
+    @State private var setup = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("New worktrees in \(model.workspaceName(folder))").font(.mono(12.5, .semibold)).foregroundStyle(Palette.cream)
+            Text("A worktree only has what git tracks. List what else an agent needs.")
+                .font(.mono(10.5)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+            Text("COPY OR LINK FROM THE PROJECT").font(.mono(9.5, .semibold)).tracking(1).foregroundStyle(Palette.faint)
+            TextEditor(text: $copy)
+                .font(.mono(11.5))
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .frame(height: 78)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Palette.terminalBackground))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Palette.border))
+            Text("One path per line: .env is copied; node_modules/ (ending in a slash) is linked, not duplicated.")
+                .font(.mono(10)).foregroundStyle(Palette.faint).fixedSize(horizontal: false, vertical: true)
+            Text("RUN BEFORE THE AGENT STARTS").font(.mono(9.5, .semibold)).tracking(1).foregroundStyle(Palette.faint)
+            TextField("npm install", text: $setup)
+                .textFieldStyle(.plain)
+                .font(.mono(11.5))
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Palette.terminalBackground))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Palette.border))
+            Text("It runs in the new worktree, in the agent's terminal, where you can see it.")
+                .font(.mono(10)).foregroundStyle(Palette.faint)
+        }
+        .padding(16)
+        .frame(width: 340)
+        .background(Palette.panel)
+        .onAppear {
+            let info = model.workspaceInfo[folder]
+            copy = (info?.worktreeCopy ?? []).joined(separator: "\n")
+            setup = info?.worktreeSetup ?? ""
+        }
+        .onChange(of: copy) { _ in save() }
+        .onChange(of: setup) { _ in save() }
+    }
+
+    private func save() {
+        var info = model.workspaceInfo[folder] ?? SavedWorkspace(path: folder)
+        let entries = copy.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        info.worktreeCopy = entries.isEmpty ? nil : entries
+        info.worktreeSetup = setup.trimmingCharacters(in: .whitespaces).isEmpty ? nil : setup
+        model.workspaceInfo[folder] = info
+        model.saveWorkspaces()
+    }
+}
+
 /// "⑂ claude-1" beside a session that works in its own worktree.
 struct WorktreeChip: View {
     let worktree: GitWorktree
@@ -42,6 +121,77 @@ struct WorktreeChip: View {
         .background(Capsule().fill(Palette.live.opacity(0.1)))
         .fixedSize()
         .help("Works in its own worktree, on the branch \(worktree.branch):\n\(worktree.path)")
+    }
+}
+
+/// The branch's pull request in the Changes panel: its checks at a glance, a click to open it,
+/// or the way to start one.
+struct PullRequestCard: View {
+    @EnvironmentObject private var model: AppModel
+    let folder: String
+    @State private var hovering = false
+
+    var body: some View {
+        if model.canOpenPullRequest(in: folder), GitHub.executable() != nil {
+            if let pr = model.pullRequests[folder] {
+                Button { if let url = URL(string: pr.url) { NSWorkspace.shared.open(url) } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: pr.state == "MERGED" ? "arrow.triangle.merge" : "arrow.triangle.pull")
+                            .font(.system(size: 12)).foregroundStyle(stateColor(pr)).frame(width: 22)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("#\(pr.number) \(pr.title)").font(.mono(11.5, .semibold)).foregroundStyle(Palette.cream).lineLimit(1)
+                            Text(detail(pr)).font(.mono(10)).foregroundStyle(checkColor(pr)).lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.up.right").font(.system(size: 9)).foregroundStyle(Palette.faint)
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(height: 44)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Palette.hover : Palette.raised))
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(Palette.border))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { hovering = $0 }
+                .help("Open the pull request on GitHub")
+            } else {
+                Button { model.openPullRequest(in: folder) } label: {
+                    Label("Open a pull request…", systemImage: "arrow.triangle.pull")
+                        .font(.mono(11.5))
+                        .foregroundStyle(hovering ? Palette.cream : Palette.muted)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Palette.hover : Palette.raised))
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Palette.border))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { hovering = $0 }
+                .help("Push this branch and open GitHub's page for a new pull request")
+            }
+        }
+    }
+
+    private func detail(_ pr: PullRequest) -> String {
+        let base = pr.state == "MERGED" ? "merged" : pr.state == "CLOSED" ? "closed" : pr.isDraft ? "draft" : "open"
+        switch pr.checks {
+        case .none: return base + " · no checks"
+        case .passing: return base + " · ✓ checks passed (\(pr.passed))"
+        case .pending: return base + " · ● checks running (\(pr.passed)/\(pr.total))"
+        case .failing: return base + " · ✗ checks failing"
+        }
+    }
+
+    private func stateColor(_ pr: PullRequest) -> Color {
+        pr.state == "MERGED" ? Palette.agent : pr.state == "CLOSED" ? Palette.error : Palette.live
+    }
+
+    private func checkColor(_ pr: PullRequest) -> Color {
+        switch pr.checks {
+        case .passing: Palette.live
+        case .pending: Palette.warning
+        case .failing: Palette.error
+        case .none: Palette.muted
+        }
     }
 }
 

@@ -55,7 +55,9 @@ struct DiffSheet: View {
                 GeometryReader { geometry in
                     ScrollView([.vertical, .horizontal]) {
                         LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(lines) { line in DiffLineRow(line: line) }
+                            ForEach(lines) { line in
+                                DiffLineRow(line: line, onDiscard: change.kind == .modified ? { discard(block: line.hunk, root: root) } : nil)
+                            }
                         }
                         .padding(.vertical, 8)
                         // Short diffs start at the top left, not floating in the middle.
@@ -96,6 +98,19 @@ struct DiffSheet: View {
         }
     }
 
+    /// Undoes one block after asking, then shows what is left of the file.
+    private func discard(block: Int, root: String) {
+        guard model.confirmsDiscardingBlock() else { return }
+        let change = open.change
+        Task {
+            let failure = await Task.detached(priority: .userInitiated) { GitChanges.discardHunk(block, of: change, root: root) }.value
+            if let failure { model.tell("That block couldn't be discarded", failure) }
+            model.refreshChanges(open.folder)
+            await load(root: root)
+            if lines.isEmpty { model.openChange = nil }
+        }
+    }
+
     private func load(root: String) async {
         loading = true
         let change = open.change
@@ -112,33 +127,37 @@ struct DiffLine: Identifiable {
     let text: String
     let oldNumber: Int?
     let newNumber: Int?
+    /// Which block of the file's diff it belongs to, from 0.
+    var hunk = 0
 
     /// Unified diff text into lines with their numbers on each side.
     static func parse(_ diff: String) -> [DiffLine] {
         var result: [DiffLine] = []
         var old = 0, new = 0
         var inHunk = false
+        var hunkCount = 0
         for (index, raw) in diff.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             let line = String(raw)
             if line.hasPrefix("@@") {
                 inHunk = true
+                hunkCount += 1
                 // @@ -12,5 +12,7 @@ context
                 let numbers = line.split(separator: " ").dropFirst().prefix(2)
                 old = numbers.first.flatMap { Int($0.dropFirst().split(separator: ",").first ?? "") } ?? 0
                 new = numbers.dropFirst().first.flatMap { Int($0.dropFirst().split(separator: ",").first ?? "") } ?? 0
-                result.append(DiffLine(id: index, kind: .hunk, text: line, oldNumber: nil, newNumber: nil))
+                result.append(DiffLine(id: index, kind: .hunk, text: line, oldNumber: nil, newNumber: nil, hunk: hunkCount - 1))
             } else if !inHunk {
                 continue   // diff --git, index, ---/+++: the header says it better
             } else if line.hasPrefix("+") {
-                result.append(DiffLine(id: index, kind: .added, text: String(line.dropFirst()), oldNumber: nil, newNumber: new))
+                result.append(DiffLine(id: index, kind: .added, text: String(line.dropFirst()), oldNumber: nil, newNumber: new, hunk: hunkCount - 1))
                 new += 1
             } else if line.hasPrefix("-") {
-                result.append(DiffLine(id: index, kind: .removed, text: String(line.dropFirst()), oldNumber: old, newNumber: nil))
+                result.append(DiffLine(id: index, kind: .removed, text: String(line.dropFirst()), oldNumber: old, newNumber: nil, hunk: hunkCount - 1))
                 old += 1
             } else if line.hasPrefix("\\") {
                 continue   // "\ No newline at end of file"
             } else if !(line.isEmpty && index == diff.split(separator: "\n", omittingEmptySubsequences: false).count - 1) {
-                result.append(DiffLine(id: index, kind: .context, text: String(line.dropFirst()), oldNumber: old, newNumber: new))
+                result.append(DiffLine(id: index, kind: .context, text: String(line.dropFirst()), oldNumber: old, newNumber: new, hunk: hunkCount - 1))
                 old += 1
                 new += 1
             }
@@ -149,6 +168,9 @@ struct DiffLine: Identifiable {
 
 struct DiffLineRow: View {
     let line: DiffLine
+    /// Undo this block: on a block's header line, when the file allows it.
+    var onDiscard: (() -> Void)? = nil
+    @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -159,7 +181,17 @@ struct DiffLineRow: View {
                 .foregroundStyle(line.kind == .hunk ? Palette.mcp : line.kind == .context ? Palette.text : color)
                 .fixedSize()
             Spacer(minLength: 0)
+            if line.kind == .hunk, let onDiscard {
+                Button(action: onDiscard) {
+                    Label("Discard block", systemImage: "arrow.uturn.backward").font(.mono(10.5))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.error)
+                .opacity(hovering ? 1 : 0.35)
+                .help("Undo only this block: the lines go back to the last commit")
+            }
         }
+        .onHover { hovering = $0 }
         .font(.mono(11.5))
         .padding(.trailing, 16)
         .frame(minHeight: 17)

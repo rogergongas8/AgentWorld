@@ -73,6 +73,14 @@ using each CLI's own features rather than Claude-only logic.
   agent that needs you most and a count; a click lists every session of every
   project, and picking one jumps to it.
 - Launcher: the CLIs you don't have are small chips under the ones you do.
+- **Review block by block**: undo a single block of a diff, with a confirmation
+  that remembers "don't ask again".
+- **Worktree setup per project**: files to copy (or link, `node_modules/`) and a
+  setup command run in the agent's own terminal, in sight.
+- **Pull request in the Changes panel** (through `gh`): number, title and a
+  summary of its checks; one click pushes the branch and opens GitHub's page.
+- **Saved prompts** (Settings › Prompts, ⌘K › Prompts) and **search inside past
+  conversations** from ⌘K, with a snippet of what matched.
 
 ## Next
 

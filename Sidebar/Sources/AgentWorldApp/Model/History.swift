@@ -19,6 +19,30 @@ extension AppModel {
         return (history[folder] ?? []).filter { !open.contains($0.id) }
     }
 
+    /// Looks inside the project's past conversations for what you typed in ⌘K, a moment after you
+    /// stop typing, so sessions that mention it show up even when their first prompt doesn't.
+    func searchHistory(_ query: String, in folder: String) {
+        historySearch?.cancel()
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        guard trimmed.count >= 3 else {
+            if !historyMatches.isEmpty { historyMatches = [:] }
+            historyQuery = ""
+            return
+        }
+        let sessions = history[folder] ?? []
+        historySearch = Task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled else { return }
+            let found = await Task.detached(priority: .utility) {
+                // The list may not have been read yet when the first letters are typed.
+                SessionHistory.search(trimmed, in: sessions.isEmpty ? SessionHistory.sessions(cwd: folder) : sessions)
+            }.value
+            guard !Task.isCancelled else { return }
+            historyQuery = trimmed
+            historyMatches = found
+        }
+    }
+
     func provider(of past: PastSession) -> Provider {
         past.source == .claude ? .claude : .codex
     }

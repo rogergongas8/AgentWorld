@@ -24,6 +24,9 @@ final class Preferences: ObservableObject {
     /// agent's face and its one-line status.
     @Published var showsPanelScene: Bool { didSet { defaults.set(showsPanelScene, forKey: "showsPanelScene") } }
 
+    /// The branch's pull request and its checks in the Changes panel (asks GitHub through `gh`).
+    @Published var checksPullRequests: Bool { didSet { defaults.set(checksPullRequests, forKey: "checksPullRequests") } }
+
     /// The menu bar icon: every session's status, one click away.
     @Published var showsIsland: Bool { didSet { defaults.set(showsIsland, forKey: "showsIsland") } }
 
@@ -90,6 +93,7 @@ final class Preferences: ObservableObject {
             "showsStories": false,
             "showsPanelScene": true,
             "showsIsland": true,
+            "checksPullRequests": true,
             "terminalFont": "",
             "terminalFontSize": 13.0,
             "optionAsMeta": false,
@@ -109,6 +113,7 @@ final class Preferences: ObservableObject {
         showsStories = defaults.bool(forKey: "showsStories")
         showsPanelScene = defaults.bool(forKey: "showsPanelScene")
         showsIsland = defaults.bool(forKey: "showsIsland")
+        checksPullRequests = defaults.bool(forKey: "checksPullRequests")
         fontName = defaults.string(forKey: "terminalFont") ?? ""
         fontSize = defaults.double(forKey: "terminalFontSize")
         optionAsMeta = defaults.bool(forKey: "optionAsMeta")
