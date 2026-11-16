@@ -29,6 +29,7 @@ struct AgentWorldApp: App {
                     DebugControl.start(model: model)
                     ControlServer.start(model: model)
                     MenuBarStatus.shared.start(model: model)
+                    model.followFocus()
                 }
                 .frame(minWidth: 980, minHeight: 620)
                 .preferredColorScheme(.dark)

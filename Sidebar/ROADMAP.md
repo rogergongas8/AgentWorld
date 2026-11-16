@@ -79,6 +79,10 @@ using each CLI's own features rather than Claude-only logic.
   setup command run in the agent's own terminal, in sight.
 - **Pull request in the Changes panel** (through `gh`): number, title and a
   summary of its checks; one click pushes the branch and opens GitHub's page.
+- **Open in your editor** (Cursor, VS Code, Zed, Xcode: the one you pick is
+  remembered) and **plain-text editing** inside a file's diff, for quick fixes.
+- **The keyboard follows you**: entering a chat, closing a sheet or coming
+  back to the app leaves the cursor in the terminal, no click needed.
 - **Saved prompts** (Settings › Prompts, ⌘K › Prompts) and **search inside past
   conversations** from ⌘K, with a snippet of what matched.
 

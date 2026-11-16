@@ -146,6 +146,7 @@ final class AppModel: ObservableObject {
     private var configs: [String: (config: AgentConfiguration, at: Date)] = [:]
     private var installed: [String: String?] = [:]
     private var timer: AnyCancellable?
+    var focusFollower: AnyCancellable?
     private(set) lazy var notifier: Notifier? = Notifier(model: self)
 
     init(folder: String?) {

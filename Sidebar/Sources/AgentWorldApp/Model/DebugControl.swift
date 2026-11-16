@@ -180,6 +180,11 @@ enum DebugControl {
                 let files = model.changes[model.selectedFolder]?.files ?? []
                 if let change = files.first(where: { $0.path == argument || argument.isEmpty }) { model.openDiff(change, in: model.selectedFolder) }
             case "diff-close": model.openChange = nil
+            case "diff-edit":
+                // diff-edit: the Edit button; again: Save.   diff-type <text>: replace what is typed in the editor.
+                NotificationCenter.default.post(name: .debugDiffEdit, object: nil)
+            case "diff-type":
+                NotificationCenter.default.post(name: .debugDiffEdit, object: argument.replacingOccurrences(of: "\\n", with: "\n"))
             case "isolate": UserDefaults.standard.set(argument != "off", forKey: AppModel.isolateKey)
             case "worktree-apply", "worktree-remove":
                 // worktree-apply <name> | worktree-remove <name>: what the card's buttons do.

@@ -10,6 +10,10 @@ struct DiffSheet: View {
     let open: OpenChange
     @State private var lines: [DiffLine] = []
     @State private var loading = true
+    /// Editing the file as plain text, in place of reading its diff.
+    @State private var editing = false
+    @State private var draft = ""
+    @State private var original = ""
 
     var body: some View {
         let change = open.change
@@ -25,28 +29,45 @@ struct DiffSheet: View {
                 touchedBy
                 Spacer()
                 Button { model.stepDiff(-1) } label: { Image(systemName: "chevron.up") }
+                    .disabled(editing)
                     .help("Previous file (↑ or k)")
                 Button { model.stepDiff(1) } label: { Image(systemName: "chevron.down") }
+                    .disabled(editing)
                     .help("Next file (↓ or j)")
                 Button { model.showOnMap(change, in: open.folder) } label: { Image(systemName: "point.3.connected.trianglepath.dotted") }
                     .help("Show it on the project map: what it uses and what uses it")
-                Button("Discard") { model.discardChanges([change], in: open.folder) }
-                    .disabled(change.kind == .renamed)
-                    .help("Undo this file's changes: back to the last commit (a new file goes to the Trash)")
-                Button("Open") {
-                    NSWorkspace.shared.open(URL(fileURLWithPath: root).appendingPathComponent(change.path))
+                if editing {
+                    Button("Cancel") { stopEditing() }
+                    Button("Save") { save(root: root) }
+                        .keyboardShortcut("s", modifiers: .command)
+                        .disabled(draft == original)
+                        .help("Write the file (⌘S)")
+                } else {
+                    Button("Edit") { startEditing(root: root) }
+                        .disabled(![.modified, .added, .untracked].contains(change.kind))
+                        .help("Change the file here, as plain text")
+                    Button("Discard") { model.discardChanges([change], in: open.folder) }
+                        .disabled(change.kind == .renamed)
+                        .help("Undo this file's changes: back to the last commit (a new file goes to the Trash)")
+                    OpenInEditorButton(path: URL(fileURLWithPath: root).appendingPathComponent(change.path).path)
+                        .disabled(change.kind == .deleted)
                 }
-                .disabled(change.kind == .deleted)
-                .help("Open in its default app")
-                Button { model.openChange = nil } label: { Image(systemName: "xmark") }
+                Button { if editing { stopEditing() } else { model.openChange = nil } } label: { Image(systemName: "xmark") }
                     .keyboardShortcut(.cancelAction)
-                    .help("Close (esc)")
+                    .help(editing ? "Stop editing (esc)" : "Close (esc)")
             }
             .buttonStyle(.borderless)
             .padding(.horizontal, 16)
             .frame(height: 56)
             Rectangle().fill(Palette.border).frame(height: 1)
-            if loading {
+            if editing {
+                TextEditor(text: $draft)
+                    .font(.mono(12))
+                    .foregroundStyle(Palette.text)
+                    .scrollContentBackground(.hidden)
+                    .padding(10)
+                    .background(Palette.terminalBackground)
+            } else if loading {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if lines.isEmpty {
                 Text(change.kind == .deleted ? "Deleted." : "No text changes (a binary file, or only its mode changed).")
@@ -71,9 +92,24 @@ struct DiffSheet: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.border))
         .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
-        .task(id: open.change) { await load(root: root) }
+        // Test hooks (DebugControl `diff-edit` / `diff-type`): what the Edit button and typing do.
+        .onReceive(NotificationCenter.default.publisher(for: .debugDiffEdit)) { note in
+            if let text = note.object as? String {
+                if !editing { startEditing(root: root) }
+                draft = text
+            } else if editing {
+                save(root: root)
+            } else {
+                startEditing(root: root)
+            }
+        }
+        .task(id: open.change) {
+            editing = false
+            await load(root: root)
+        }
         .background {
             // j/k and the arrows step through the files, like the panel.
+            // Off while editing: j, k and the arrows are text then.
             Group {
                 Button("") { model.stepDiff(1) }.keyboardShortcut(.downArrow, modifiers: [])
                 Button("") { model.stepDiff(-1) }.keyboardShortcut(.upArrow, modifiers: [])
@@ -81,6 +117,7 @@ struct DiffSheet: View {
                 Button("") { model.stepDiff(-1) }.keyboardShortcut("k", modifiers: [])
             }
             .opacity(0)
+            .disabled(editing)
         }
     }
 
@@ -96,6 +133,42 @@ struct DiffSheet: View {
             }
             .padding(.leading, 8)
         }
+    }
+
+    private func startEditing(root: String) {
+        switch QuickEdit.read(URL(fileURLWithPath: root).appendingPathComponent(open.change.path)) {
+        case .success(let text):
+            original = text
+            draft = text
+            editing = true
+        case .failure(let refusal):
+            model.tell("This file can't be edited here", refusal.message)
+        }
+    }
+
+    /// Leaves editing, asking first when there is something typed that wasn't saved.
+    private func stopEditing() {
+        if draft != original {
+            let alert = NSAlert()
+            alert.messageText = "Discard your edits?"
+            alert.informativeText = "What you typed in this file hasn't been saved."
+            alert.addButton(withTitle: "Discard edits")
+            alert.addButton(withTitle: "Keep editing")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        editing = false
+    }
+
+    private func save(root: String) {
+        let url = URL(fileURLWithPath: root).appendingPathComponent(open.change.path)
+        if let failure = QuickEdit.write(draft, to: url) {
+            model.tell("The file wasn't saved", failure)
+            return
+        }
+        original = draft
+        editing = false
+        model.refreshChanges(open.folder)
+        Task { await load(root: root) }
     }
 
     /// Undoes one block after asking, then shows what is left of the file.
@@ -118,6 +191,10 @@ struct DiffSheet: View {
         lines = DiffLine.parse(text)
         loading = false
     }
+}
+
+extension Notification.Name {
+    static let debugDiffEdit = Notification.Name("AgentWorldDebugDiffEdit")
 }
 
 struct DiffLine: Identifiable {

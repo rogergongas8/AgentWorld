@@ -216,8 +216,15 @@ struct Editor {
         Editor(name: "Xcode", bundleID: "com.apple.dt.Xcode"),
     ]
 
-    static var installed: Editor? {
-        known.first { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundleID) != nil }
+    static var installedAll: [Editor] {
+        known.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundleID) != nil }
+    }
+
+    static var installed: Editor? { installedAll.first }
+
+    func openFile(_ path: String) {
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
+        NSWorkspace.shared.open([URL(fileURLWithPath: path)], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
     }
 
     func open(_ folder: String) {
