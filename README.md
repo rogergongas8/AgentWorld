@@ -48,7 +48,7 @@ happened. AgentWorld makes that a built-in feature instead of a habit:
   servers, read from that CLI's own config folders.
 - **Agents as people.** Each agent has a small pixel character that acts out
   what it is doing, so you can tell at a glance who is working, who is waiting
-  for you and who is idle. The scene folds away with one click (or in Settings)
+  for you and who is idle. The scene at the top of the panel is off by default and one switch brings it back (Settings › Appearance)
   if you prefer a plain list.
 - **Make it yours.** Settings › Appearance: a glass window (the blurred
   desktop shows through) and a clean or a monospaced interface. Skills and

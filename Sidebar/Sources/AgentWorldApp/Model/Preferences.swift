@@ -101,7 +101,8 @@ final class Preferences: ObservableObject {
             // and the idle stories are opt-in so the window stays calm.
             "showsLiveCrew": false,
             "showsStories": false,
-            "showsPanelScene": true,
+            // Off: the panel opens sober, with the status in words; the scene is one switch away.
+            "showsPanelScene": false,
             "showsIsland": true,
             "glass": 0.0,
             "cleanInterface": true,
