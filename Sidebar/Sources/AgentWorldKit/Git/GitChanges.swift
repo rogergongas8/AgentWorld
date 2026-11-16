@@ -61,6 +61,38 @@ public enum GitChanges {
         return nil
     }
 
+    /// Puts files back as they are in HEAD: edits are undone, deleted files come
+    /// back, and new files go to the Trash (never erased outright, so a slip can
+    /// be undone from Finder). Returns what went wrong, nil when all of it worked.
+    public static func discard(_ changes: [FileChange], root: String, toTrash: Bool = true) -> String? {
+        var problems: [String] = []
+        for change in changes {
+            let url = URL(fileURLWithPath: root).appendingPathComponent(change.path)
+            switch change.kind {
+            case .untracked, .added:
+                // Not in HEAD: out of the index if it was staged, then to the Trash.
+                if change.kind == .added, let failure = runReporting(["reset", "-q", "--", change.path], in: root) {
+                    problems.append(failure)
+                    continue
+                }
+                guard FileManager.default.fileExists(atPath: url.path) else { continue }
+                do {
+                    if toTrash { try FileManager.default.trashItem(at: url, resultingItemURL: nil) } else { try FileManager.default.removeItem(at: url) }
+                } catch {
+                    // No Trash on this volume: only then remove it.
+                    do { try FileManager.default.removeItem(at: url) } catch { problems.append("\(change.path): \(error.localizedDescription)") }
+                }
+            case .renamed:
+                problems.append("\(change.path) was renamed: undo that one with git.")
+            case .modified, .deleted, .conflicted:
+                if let failure = runReporting(["restore", "--source=HEAD", "--staged", "--worktree", "--", change.path], in: root) {
+                    problems.append(failure)
+                }
+            }
+        }
+        return problems.isEmpty ? nil : problems.joined(separator: "\n")
+    }
+
     /// The current branch, for the commit sheet.
     public static func branch(root: String) -> String? {
         run(["rev-parse", "--abbrev-ref", "HEAD"], in: root)?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -68,7 +100,7 @@ public enum GitChanges {
 
     /// Runs git and returns what it said when it fails ("nothing to commit"
     /// comes on stdout, hook and push errors on stderr: both are kept).
-    private static func runReporting(_ arguments: [String], in folder: String) -> String? {
+    static func runReporting(_ arguments: [String], in folder: String) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         process.arguments = ["-C", folder] + arguments

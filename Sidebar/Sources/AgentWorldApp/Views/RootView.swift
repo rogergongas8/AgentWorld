@@ -190,16 +190,18 @@ struct WindowDragArea: NSViewRepresentable {
 
 struct RunningSummary: View {
     @EnvironmentObject private var model: AppModel
+    /// A narrow window: numbers and dots only, in a smaller slot, so the tabs keep their names.
+    var compact = false
 
     var body: some View {
         let sessions = model.allSessions
         let busy = sessions.filter { $0.status.tone == .busy }.count
         let waiting = sessions.filter { $0.status.tone == .needsYou }.count
         HStack(spacing: 10) {
-            if busy > 0 { Label("\(busy) working", systemImage: "circle.fill").foregroundStyle(Palette.live) }
-            if waiting > 0 { Label("\(waiting) need you", systemImage: "circle.lefthalf.filled").foregroundStyle(Palette.warning) }
+            if busy > 0 { Label(compact ? "\(busy)" : "\(busy) working", systemImage: "circle.fill").foregroundStyle(Palette.live) }
+            if waiting > 0 { Label(compact ? "\(waiting)" : "\(waiting) need you", systemImage: "circle.lefthalf.filled").foregroundStyle(Palette.warning) }
             if busy == 0, waiting == 0 {
-                Text(sessions.isEmpty ? "nothing running" : "\(sessions.count) open").foregroundStyle(Palette.faint)
+                Text(sessions.isEmpty ? (compact ? "idle" : "nothing running") : "\(sessions.count) open").foregroundStyle(Palette.faint)
             }
         }
         .labelStyle(.titleAndIcon)
@@ -208,6 +210,7 @@ struct RunningSummary: View {
         .lineLimit(1)
         // A fixed slot: "1 open" → "1 working" → "1 need you" would otherwise
         // shove every title-bar control beside it each time a status changes.
-        .frame(width: 180, alignment: .trailing)
+        .frame(width: compact ? 64 : 180, alignment: .trailing)
+        .help("\(busy) working · \(waiting) waiting for you · \(sessions.count) open")
     }
 }

@@ -29,6 +29,9 @@ struct SavedPane: Codable, Equatable {
     /// That tab's name, if you gave it one, and how its panes were laid out.
     var tabTitle: String?
     var tabLayout: String?
+    /// The worktree it worked in, if it was isolated: its folder and branch.
+    var worktreePath: String?
+    var worktreeBranch: String?
 }
 
 /// `~/.config/agentworld/workspaces.json` (or `$AGENTWORLD_WORKSPACES`, so
@@ -178,7 +181,8 @@ extension AppModel {
             let open = tabs(in: path).enumerated().flatMap { index, tab in
                 tab.sessions.filter { $0.health == .running }.map { session in
                     SavedPane(profile: session.profile.name, resumeID: session.resumeID, agentName: session.agentName,
-                              tab: index, tabTitle: tab.customTitle, tabLayout: tab.layout.rawValue)
+                              tab: index, tabTitle: tab.customTitle, tabLayout: tab.layout.rawValue,
+                              worktreePath: session.worktree?.path, worktreeBranch: session.worktree?.branch)
                 }
             }
             if !open.isEmpty { workspace.panes = open }
@@ -232,8 +236,12 @@ extension AppModel {
             let group = groups[index] ?? []
             let sessions = group.prefix(Self.maxPanes).compactMap { pane -> TerminalSession? in
                 guard let profile = profiles.first(where: { $0.name == pane.profile }), let executable = executable(for: profile) else { return nil }
+                // Back in its own worktree, if that is still there.
+                let worktree = pane.worktreePath.flatMap { path in
+                    FileManager.default.fileExists(atPath: path) ? GitWorktree(path: path, branch: pane.worktreeBranch ?? "") : nil
+                }
                 return TerminalSession(profile: profile, executable: executable, folder: folder, agentName: pane.agentName,
-                                       resumeID: pane.resumeID)
+                                       resumeID: pane.resumeID, worktree: worktree)
             }
             guard !sessions.isEmpty else { continue }
             let tab = TerminalTab(folder: folder, sessions: sessions)

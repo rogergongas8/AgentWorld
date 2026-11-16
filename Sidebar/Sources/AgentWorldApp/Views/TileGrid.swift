@@ -190,10 +190,22 @@ struct TilePane: View {
                     Text(session.label).font(.mono(11, .semibold)).foregroundStyle(focused ? accent : Palette.text)
                         .lineLimit(1).layoutPriority(1)
                     StatusDot(tone: session.status.tone)
-                    Text(session.status.text)
+                        .help(session.status.text)
+                    // In a narrow pane the dot alone says it: better than a lone "…".
+                    let status = Text(session.status.text)
                         .font(.mono(10))
                         .foregroundStyle(session.status.tone == .idle ? Palette.faint : session.status.tone.color)
                         .lineLimit(1)
+                        .fixedSize()
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            status
+                            if let worktree = session.worktree { WorktreeChip(worktree: worktree) }
+                        }
+                        if let worktree = session.worktree { WorktreeChip(worktree: worktree) }
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Spacer(minLength: 4)
                     PaneButton(symbol: tab.zoomedID == session.id ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                                help: tab.zoomedID == session.id ? "Back to all panes (⇧⌘⏎)" : "Zoom this pane (⇧⌘⏎)") {

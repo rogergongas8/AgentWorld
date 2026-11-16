@@ -27,6 +27,7 @@ struct InspectorView: View {
                 .padding(.top, 12)
             if panel.section == .changes {
                 MiniMap().padding(.horizontal, 12).padding(.top, 8)
+                WorktreeList(folder: model.selectedFolder).padding(.horizontal, 12).padding(.top, 8)
             }
             if panel.searching || !panel.query.isEmpty {
                 PanelSearchField(panel: panel)
@@ -101,7 +102,7 @@ struct SectionBar: View {
             // never clipped at the edge). The selected tab is kept in view.
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 2) {
+                    HStack(spacing: 0) {
                         ForEach(PanelNavigator.Section.allCases) { section in
                             let selected = panel.section == section
                             Button {
@@ -118,7 +119,7 @@ struct SectionBar: View {
                                 .font(.mono(11, selected ? .semibold : .regular))
                                 .foregroundStyle(selected ? Palette.cream : Palette.muted)
                                 .fixedSize()
-                                .padding(.horizontal, 6)
+                                .padding(.horizontal, 5)
                                 .padding(.vertical, 5)
                                 .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Palette.selected : .clear))
                                 .contentShape(Rectangle())
@@ -130,7 +131,7 @@ struct SectionBar: View {
                     }
                 }
                 // The right edge fades, so a tab cut by it reads as "more this way".
-                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.88),
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.95),
                                              .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
                 .onChange(of: panel.section) { section in
                     withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(section.rawValue) }
@@ -141,6 +142,7 @@ struct SectionBar: View {
                     if panel.searching { panel.stopSearching() } else { model.searchPanel() }
                 }
                 if panel.section == .changes, model.changes[model.selectedFolder]?.files.isEmpty == false {
+                    DiscardMenu(folder: model.selectedFolder)
                     ChromeButton(symbol: "smallcircle.filled.circle", help: "Commit these changes (⌘⇧C)") { model.showsCommit = true }
                 }
                 if panel.section == .changes, let session, model.changes[model.selectedFolder]?.files.isEmpty == false {
@@ -233,6 +235,11 @@ struct PanelRow: View {
     let provider: Provider
     @State private var hovering = false
 
+    private var isChange: Bool {
+        if case .change = item { return true }
+        return false
+    }
+
     var body: some View {
         let selected = panel.selection == index
         HStack(alignment: .center, spacing: 10) {
@@ -244,6 +251,8 @@ struct PanelRow: View {
                     Text(badge).font(.mono(9.5)).foregroundStyle(Palette.faint).lineLimit(1)
                 }
                 Text(subtitle).font(.mono(10.5)).foregroundStyle(Palette.muted).lineLimit(1)
+                    // A file's folder is cut from the front: the last folders say the most.
+                    .truncationMode(isChange ? .head : .tail)
                 if let extra {
                     Text(extra).font(.mono(10)).foregroundStyle(extraColor).lineLimit(1)
                 }
@@ -363,7 +372,7 @@ struct PanelRow: View {
         case .plugin(let plugin): return plugin.description ?? pluginContents(plugin)
         case .command(let command): return command.description ?? "a slash command"
         case .change(let change):
-            return (change.folder.isEmpty ? "" : change.folder + " · ") + change.kind.rawValue
+            return change.folder.isEmpty ? change.kind.rawValue : change.folder
         case .note(let note): return note.description
         case .tip(let tip):
             switch tip.kind {

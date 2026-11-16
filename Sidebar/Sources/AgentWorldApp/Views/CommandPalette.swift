@@ -199,7 +199,7 @@ struct CommandPalette: View {
 
 /// The palette's sections, each with a tab and (some) a prefix you can type.
 enum PaletteScope: String, CaseIterable, Identifiable, Hashable {
-    case all, terminals, launch, workspaces, agents, skills, files, git, actions
+    case all, terminals, launch, history, workspaces, agents, skills, files, git, actions
 
     var id: String { rawValue }
 
@@ -208,6 +208,7 @@ enum PaletteScope: String, CaseIterable, Identifiable, Hashable {
         case .all: "All"
         case .terminals: "Terminals"
         case .launch: "Launch"
+        case .history: "History"
         case .workspaces: "Workspaces"
         case .agents: "Agents"
         case .skills: "Skills"
@@ -222,6 +223,7 @@ enum PaletteScope: String, CaseIterable, Identifiable, Hashable {
         case .all: "magnifyingglass"
         case .terminals: "terminal"
         case .launch: "play.fill"
+        case .history: "clock.arrow.circlepath"
         case .workspaces: "folder"
         case .agents: "person.2"
         case .skills: "book.closed"
@@ -236,6 +238,7 @@ enum PaletteScope: String, CaseIterable, Identifiable, Hashable {
         case .all: "Jump to a terminal, launch a CLI, find a file…"
         case .terminals: "Jump to a terminal…"
         case .launch: "Open a CLI or a saved crew…"
+        case .history: "Pick up a past conversation…"
         case .workspaces: "Switch workspace…"
         case .agents: "Chat with an agent…"
         case .skills: "Use a skill or slash command…"
@@ -260,6 +263,7 @@ enum PaletteScope: String, CaseIterable, Identifiable, Hashable {
     var shownInAll: Int {
         switch self {
         case .terminals: 6
+        case .history: 3
         case .files: 0
         default: 4
         }
@@ -329,6 +333,7 @@ struct PaletteItem: Identifiable {
         switch kind {
         case "terminal": .terminals
         case "launch", "split", "crew": .launch
+        case "resume": .history
         case "workspace": .workspaces
         case "agent": .agents
         case "skill", "command": .skills
@@ -394,6 +399,16 @@ struct PaletteItem: Identifiable {
                                      subtitle: agent.description.map(SkillCategory.summarize), figure: .crew(CharacterLook(name: agent.name)),
                                      color: Palette.agent, keywords: "subagent talk", weight: 6) {
                 $0.startChat(with: agent, provider: provider, in: folder)
+            })
+        }
+
+        // Conversations from other days, to pick up with the CLI's own resume.
+        for (index, past) in model.pastSessions(in: folder).enumerated() {
+            let provider = model.provider(of: past)
+            items.append(PaletteItem(id: "resume:\(past.id)", kind: "resume", title: past.title,
+                                     subtitle: "\(provider.name) · \(AppModel.ago(past.lastUsed))", figure: provider.figure,
+                                     color: provider.swiftColor, keywords: "history resume continue past session conversation", weight: index < 3 ? 2 : 1) {
+                $0.resume(past, in: folder)
             })
         }
 

@@ -30,6 +30,9 @@ struct DiffSheet: View {
                     .help("Next file (↓ or j)")
                 Button { model.showOnMap(change, in: open.folder) } label: { Image(systemName: "point.3.connected.trianglepath.dotted") }
                     .help("Show it on the project map: what it uses and what uses it")
+                Button("Discard") { model.discardChanges([change], in: open.folder) }
+                    .disabled(change.kind == .renamed)
+                    .help("Undo this file's changes: back to the last commit (a new file goes to the Trash)")
                 Button("Open") {
                     NSWorkspace.shared.open(URL(fileURLWithPath: root).appendingPathComponent(change.path))
                 }

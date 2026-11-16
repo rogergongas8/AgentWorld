@@ -1,0 +1,125 @@
+import AgentWorldKit
+import AppKit
+import Foundation
+
+/// One of a workspace's agent worktrees and how far it is from the project.
+struct WorktreeState: Equatable, Identifiable {
+    let worktree: GitWorktree
+    var summary: WorktreeSummary
+    var id: String { worktree.path }
+}
+
+/// Agents that work apart: each in its own git worktree and branch, so two of
+/// them never edit the same file on disk. Their work comes back to the
+/// project as ordinary uncommitted changes, to look over and commit.
+extension AppModel {
+    static let isolateKey = "launchIsolated"
+
+    /// Whether new agents open in a worktree of their own (the launcher's switch).
+    var isolatesAgents: Bool { UserDefaults.standard.bool(forKey: Self.isolateKey) }
+
+    /// A fresh worktree for an agent about to open in `folder`, when isolating
+    /// is on and the folder is a repository; nil to open it in the folder itself.
+    func worktreeForLaunch(_ profile: LaunchProfile, in folder: String) -> GitWorktree? {
+        guard isolatesAgents, profile.provider.isAgent, GitInfo.read(folder) != nil else { return nil }
+        switch GitWorktrees.add(root: folder, prefix: profile.provider.id) {
+        case .success(let worktree):
+            refreshWorktrees(folder)
+            return worktree
+        case .failure(let failure):
+            tell("\(profile.provider.name) opened in the project itself", failure.message)
+            return nil
+        }
+    }
+
+    func sessions(in worktree: GitWorktree) -> [TerminalSession] {
+        allSessions.filter { $0.worktree?.path == worktree.path }
+    }
+
+    /// Rereads `folder`'s worktrees off the main thread; one read at a time.
+    func refreshWorktrees(_ folder: String) {
+        guard !worktreesInFlight.contains(folder) else { return }
+        worktreesInFlight.insert(folder)
+        Task.detached(priority: .utility) {
+            let states = GitWorktrees.list(root: folder).map { WorktreeState(worktree: $0, summary: GitWorktrees.summary($0, root: folder)) }
+            await MainActor.run {
+                self.worktreesInFlight.remove(folder)
+                if (self.worktrees[folder] ?? []) != states { self.worktrees[folder] = states.isEmpty ? nil : states }
+            }
+        }
+    }
+
+    /// Brings a worktree's work into the project as uncommitted changes.
+    func applyWorktree(_ state: WorktreeState, in folder: String) {
+        let worktree = state.worktree
+        Task.detached(priority: .userInitiated) {
+            let failure = GitWorktrees.apply(worktree, root: folder)
+            await MainActor.run {
+                self.refreshChanges(folder)
+                self.refreshWorktrees(folder)
+                if let failure {
+                    self.tell("\(worktree.name) couldn't be brought in", failure + "\n\nThe project was left as it was. Commit or set aside what conflicts, or ask the agent to rebase onto the project, and try again.")
+                }
+            }
+        }
+    }
+
+    /// Deletes a worktree and its branch, closing the agents in it. Asks first
+    /// when there is work in it that the project doesn't have.
+    func removeWorktree(_ state: WorktreeState, in folder: String) {
+        let worktree = state.worktree
+        if !state.summary.isEmpty {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Delete \(worktree.name) and its work?"
+            alert.informativeText = "\(state.summary.files) changed file\(state.summary.files == 1 ? "" : "s") there "
+                + "that you haven't brought into the project will be lost, along with the branch \(worktree.branch)."
+            alert.addButton(withTitle: "Delete")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        for session in sessions(in: worktree) { close(session) }
+        Task.detached(priority: .userInitiated) {
+            let failure = GitWorktrees.remove(worktree, root: folder)
+            await MainActor.run {
+                self.refreshWorktrees(folder)
+                if let failure { self.tell("\(worktree.name) couldn't be removed", failure) }
+            }
+        }
+    }
+
+    /// Undoes uncommitted changes after asking: edits go back to the last
+    /// commit, new files to the Trash.
+    func discardChanges(_ files: [FileChange], in folder: String) {
+        guard !files.isEmpty, let root = changes[folder]?.root else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = files.count == 1 ? "Discard the changes to \(files[0].name)?" : "Discard the changes to \(files.count) files?"
+        alert.informativeText = "Edits go back to the last commit and can't be recovered. New files are moved to the Trash."
+        alert.addButton(withTitle: "Discard")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        if let open = openChange, files.contains(where: { $0.path == open.change.path }) { openChange = nil }
+        Task.detached(priority: .userInitiated) {
+            let failure = GitChanges.discard(files, root: root)
+            await MainActor.run {
+                self.refreshChanges(folder)
+                if let failure { self.tell("Not everything could be discarded", failure) }
+            }
+        }
+    }
+
+    /// The files in `folder` that `session` is known to have changed.
+    func changedFiles(by session: TerminalSession, in folder: String) -> [FileChange] {
+        guard let workspace = changes[folder] else { return [] }
+        return workspace.files.filter { workspace.sureBy[$0.path]?.contains(session.id) == true }
+    }
+
+    func tell(_ title: String, _ detail: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
+}

@@ -57,6 +57,22 @@ using each CLI's own features rather than Claude-only logic.
   as team_* MCP tools; a warning to both agents and you when two edit the
   same file. Also: switching tabs shows that tab's terminal (was stuck).
 
+## Done (2026-11-11)
+
+- **Agents working apart**: the launcher's "Isolate agents" switch opens each
+  agent in its own git worktree and branch (`agentworld/<cli>-<n>`, under
+  `~/AgentWorld/Worktrees`), so two never edit the same file. The Changes
+  panel lists them with what each has done; one click brings a worktree's
+  work into the project as uncommitted changes (a squash merge, backed out
+  on a conflict) to review and commit, another deletes it.
+- **Discard changes**: one file from its diff, all of them, or only what one
+  agent changed (edits back to the last commit, new files to the Trash).
+- **History in ⌘K**: past Claude Code and Codex conversations of the project,
+  by their first prompt, reopened with the CLI's own resume.
+- **The island grows out of the notch**: one black shape around it with every
+  session's character in its colors; it never blocks the menu bar.
+- Launcher: the CLIs you don't have are small chips under the ones you do.
+
 ## Next
 
 1. **Memory, next**: tags and a timeline in the view; offer to import each

@@ -74,7 +74,7 @@ extension AppModel {
     @discardableResult
     func addPane(_ profile: LaunchProfile, to tab: TerminalTab, focus: Bool = true) -> TerminalSession? {
         guard tab.sessions.count < Self.maxPanes, let executable = executable(for: profile) else { return nil }
-        let session = TerminalSession(profile: profile, executable: executable, folder: tab.folder)
+        let session = TerminalSession(profile: profile, executable: executable, folder: tab.folder, worktree: worktreeForLaunch(profile, in: tab.folder))
         tab.sessions.append(session)
         tab.zoomedID = nil
         tab.gridColumns = nil

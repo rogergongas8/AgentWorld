@@ -78,6 +78,12 @@ final class AppModel: ObservableObject {
     /// Uncommitted changes per workspace, refreshed while you look at one.
     @Published var changes: [String: WorkspaceChanges] = [:]
     var changesInFlight: Set<String> = []
+    /// Workspace → the worktrees its isolated agents work in.
+    @Published var worktrees: [String: [WorktreeState]] = [:]
+    var worktreesInFlight: Set<String> = []
+    /// Workspace → conversations its CLIs keep on disk, for ⌘K's History.
+    @Published var history: [String: [PastSession]] = [:]
+    var historyReadAt: [String: Date] = [:]
     /// Tokens by CLI and day, refreshed every 30 s.
     @Published var usage: UsageSummary?
     let usageLedger = UsageLedger()
@@ -193,6 +199,7 @@ final class AppModel: ObservableObject {
         if ticks % 6 == 5 { refreshMemory() }
         if ticks % 2 == 1 { deliverMessages(now: date) }
         // The workspace on screen every 2 s, and any other where agents work.
+        if ticks % 8 == 2 { refreshWorktrees(selectedFolder) }
         if ticks % 4 == 0 {
             refreshChanges(selectedFolder)
             for folder in Set(allSessions.filter { $0.status.tone == .busy && $0.folder != selectedFolder }.map(\.folder)) {
@@ -296,10 +303,13 @@ final class AppModel: ObservableObject {
     // MARK: - Launching
 
     @discardableResult
-    func launch(_ profile: LaunchProfile, in folder: String, typing: String? = nil, submitTyping: Bool = false, agentName: String? = nil) -> TerminalSession? {
+    func launch(_ profile: LaunchProfile, in folder: String, typing: String? = nil, submitTyping: Bool = false, agentName: String? = nil,
+                resumeID: String? = nil) -> TerminalSession? {
         guard let executable = executable(for: profile) else { return nil }
+        // A resumed conversation goes on where it was held, not in a new worktree.
         let session = TerminalSession(profile: profile, executable: executable, folder: folder, agentName: agentName,
-                                      typing: typing, submitTyping: submitTyping)
+                                      typing: typing, submitTyping: submitTyping, resumeID: resumeID,
+                                      worktree: resumeID == nil ? worktreeForLaunch(profile, in: folder) : nil)
         let tab = TerminalTab(folder: folder, sessions: [session])
         tabs.append(tab)
         selectedTabID = tab.id
@@ -311,7 +321,7 @@ final class AppModel: ObservableObject {
 
     func launchTogether(_ chosen: [LaunchProfile], in folder: String) {
         let sessions = chosen.prefix(Self.maxPanes).compactMap { profile in
-            executable(for: profile).map { TerminalSession(profile: profile, executable: $0, folder: folder) }
+            executable(for: profile).map { TerminalSession(profile: profile, executable: $0, folder: folder, worktree: worktreeForLaunch(profile, in: folder)) }
         }
         guard !sessions.isEmpty else { return }
         let tab = TerminalTab(folder: folder, sessions: sessions)

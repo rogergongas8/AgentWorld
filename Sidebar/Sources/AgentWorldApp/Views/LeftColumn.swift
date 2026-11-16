@@ -261,6 +261,7 @@ struct SessionRow: View {
                     }
                 }
                 Spacer(minLength: 0)
+                if let worktree = session.worktree { WorktreeChip(worktree: worktree) }
                 if let waiting = model.inboxes[session.id], !waiting.isEmpty {
                     Label("\(waiting.count)", systemImage: "envelope.fill")
                         .font(.mono(9.5))

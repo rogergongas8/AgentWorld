@@ -41,10 +41,29 @@ struct TabStrip: View {
     @State private var dragging: UUID?
     /// Full screen hides the traffic lights: no room to keep for them.
     @State private var fullScreen = false
+    /// The width of everything in the strip that isn't a tab.
+    @State private var fixedWidth: CGFloat = 480
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 0) {
+        GeometryReader { geometry in
+            strip(width: geometry.size.width)
+        }
+        .frame(height: 44)
+        .onPreferenceChange(FixedWidthKey.self) { fixedWidth = $0 }
+    }
+
+    /// What the tabs may take: the strip minus everything of a fixed size and a
+    /// sliver to drag the window by. An HStack would hand them only half of the
+    /// free space (the other half to the drag area), and scroll them too early.
+    private func tabRoom(in width: CGFloat) -> CGFloat {
+        max(150, width - fixedWidth - 20 - 24)
+    }
+
+    private func strip(width: CGFloat) -> some View {
+        let compact = width < 860
+        return HStack(alignment: .bottom, spacing: 0) {
             if !model.showsSidebar {
+                HStack(alignment: .bottom, spacing: 0) {
                 // Room for the traffic lights, then the way back to the workspaces.
                 Spacer().frame(width: fullScreen ? 8 : 74)
                 SidebarToggle().frame(height: TabChip.height)
@@ -55,6 +74,8 @@ struct TabStrip: View {
                 .font(.mono(12, .semibold))
                 .frame(height: TabChip.height)
                 .padding(.horizontal, 10)
+                }
+                .measuredFixedWidth()
             }
             if !model.folders.isEmpty {
                 // As wide as the tabs while they fit (the rest of the strip moves
@@ -69,12 +90,16 @@ struct TabStrip: View {
                             }
                     }
                 }
+                // As wide as the tabs want, up to the room there is.
+                .frame(maxWidth: tabRoom(in: width), alignment: .leading)
+                .fixedSize(horizontal: true, vertical: false)
                 ChromeButton(symbol: "plus", active: model.showsLauncher, help: "Open another agent or terminal here (⌘T)") {
                     model.showsLauncher = true
                 }
                 .padding(.leading, 4)
                 .padding(.bottom, 4)
                 .fixedSize()
+                .measuredFixedWidth()
             }
             WindowDragArea().frame(minWidth: 20, maxWidth: .infinity, maxHeight: .infinity)
             HStack(spacing: 6) {
@@ -90,12 +115,13 @@ struct TabStrip: View {
                     if model.showsNotes { model.showsNotes = false } else { model.openNotes() }
                 }
                 UsageButton()
-                RunningSummary().padding(.trailing, 6)
+                RunningSummary(compact: compact).padding(.trailing, 6)
                 ChromeButton(symbol: "sidebar.right", active: model.showsInspector, help: "Show or hide agents, skills and tips (⌥⌘I)") {
                     model.showsInspector.toggle()
                 }
             }
             .fixedSize()
+            .measuredFixedWidth()
             .layoutPriority(1)
             .frame(height: TabChip.height)
             .padding(.bottom, 1)
@@ -116,6 +142,18 @@ struct TabStrip: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { _ in fullScreen = true }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { _ in fullScreen = false }
+    }
+}
+
+/// Adds up the widths of the strip's fixed parts.
+private struct FixedWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
+}
+
+private extension View {
+    func measuredFixedWidth() -> some View {
+        background(GeometryReader { Color.clear.preference(key: FixedWidthKey.self, value: $0.size.width) })
     }
 }
 

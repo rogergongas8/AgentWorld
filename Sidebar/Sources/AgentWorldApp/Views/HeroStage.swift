@@ -216,7 +216,7 @@ struct PanelStage: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(height: 14, alignment: .leading)
-            SessionMeta(store: session?.store, now: now)
+            SessionMeta(store: session?.store, isAgent: session?.provider.isAgent ?? true, now: now)
                 .frame(height: 30)
         }
     }
@@ -297,6 +297,8 @@ struct SpeechBubble: View {
 /// terminal sidebar shows in its header. Keeps its height when empty.
 struct SessionMeta: View {
     let store: SessionStore?
+    /// A plain shell has no session to wait for: the line stays empty.
+    var isAgent = true
     let now: Date
 
     var body: some View {
@@ -324,7 +326,7 @@ struct SessionMeta: View {
                 .help("How much of the conversation's memory (context window) is used. Near full, the CLI starts forgetting early details.")
             }
         } else {
-            Text("Session details show up after the first prompt.")
+            Text(isAgent ? "Session details show up after the first prompt." : " ")
                 .font(.mono(10))
                 .foregroundStyle(Palette.faint)
                 .frame(maxHeight: .infinity, alignment: .topLeading)

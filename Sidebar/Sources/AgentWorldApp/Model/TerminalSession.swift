@@ -26,6 +26,10 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
     private static var nextNumber = 1
     let profile: LaunchProfile
     let folder: String
+    /// Its own copy of the project on its own branch, when it works isolated.
+    let worktree: GitWorktree?
+    /// Where the CLI actually runs: the worktree, or the workspace's folder.
+    var workingFolder: String { worktree?.path ?? folder }
     let startedAt = Date()
     /// Set for Agent-mode chats: which agent this conversation is with.
     let agentName: String?
@@ -89,11 +93,13 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
     var store: SessionStore? { feed?.connection == .following ? feed?.store : nil }
 
     init(profile: LaunchProfile, executable: String, folder: String, agentName: String? = nil, typing: String? = nil, submitTyping: Bool = false,
-         resumeID: String? = nil) {
+         resumeID: String? = nil, worktree: GitWorktree? = nil) {
         number = Self.nextNumber
         Self.nextNumber += 1
         self.profile = profile
         self.folder = folder
+        self.worktree = worktree
+        let cwd = worktree?.path ?? folder
         self.agentName = agentName
 
         var arguments = profile.args
@@ -111,8 +117,8 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
         } else {
             claudeSessionId = nil
         }
-        feed = claudeSessionId.map { SessionFeed(cwd: folder, projectsRoot: ProjectSlug.defaultProjectsRoot, sessionId: $0) }
-        codex = profile.provider.kind == .codex ? CodexSession(cwd: folder, startedAfter: Date()) : nil
+        feed = claudeSessionId.map { SessionFeed(cwd: cwd, projectsRoot: ProjectSlug.defaultProjectsRoot, sessionId: $0) }
+        codex = profile.provider.kind == .codex ? CodexSession(cwd: cwd, startedAfter: Date()) : nil
 
         terminal = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 500))
         super.init()
@@ -133,7 +139,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
                        "AGENTWORLD_AGENT": profile.provider.isAgent ? profile.provider.id : "you",
                        "AGENTWORLD_MEMORY": Preferences.shared.memoryFolder]
         terminal.startProcess(executable: shell, args: args, environment: ShellEnvironment.forTerminal(extra: control),
-                              execName: "-" + URL(fileURLWithPath: shell).lastPathComponent, currentDirectory: folder)
+                              execName: "-" + URL(fileURLWithPath: shell).lastPathComponent, currentDirectory: cwd)
 
         if let typing { sendWhenReady(typing, submit: submitTyping) }
     }

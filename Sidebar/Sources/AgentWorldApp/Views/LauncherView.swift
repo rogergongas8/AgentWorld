@@ -66,11 +66,25 @@ struct LauncherView: View {
                         .padding(.horizontal, 28)
                 }
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 320), spacing: 12)], spacing: 12) {
-                    ForEach(Array(sortedProfiles.enumerated()), id: \.element.id) { index, profile in
-                        CLICard(profile: profile, keyboardFocus: !picking && index == model.launcherIndex, folder: folder, picking: picking, count: picked[profile.id] ?? 0,
-                                canAdd: pickedCount < AppModel.maxPanes, onCount: { picked[profile.id] = $0 == 0 ? nil : $0 }) {
-                            activate(profile)
+                // The CLIs you have as full cards; the ones you don't, small and out of
+                // the way below. One running index over both, for the arrow keys.
+                let indexed = Array(sortedProfiles.enumerated())
+                let installed = indexed.filter { model.executable(for: $0.element) != nil }
+                let missing = indexed.filter { model.executable(for: $0.element) == nil }
+                VStack(spacing: 16) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 320), spacing: 12)], spacing: 12) {
+                        ForEach(installed, id: \.element.id) { index, profile in
+                            card(profile, index: index)
+                        }
+                    }
+                    if !missing.isEmpty {
+                        VStack(spacing: 8) {
+                            SectionTitle(title: "Not installed · click one to see how", color: Palette.faint)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170, maximum: 240), spacing: 8)], spacing: 8) {
+                                ForEach(missing, id: \.element.id) { index, profile in
+                                    card(profile, index: index)
+                                }
+                            }
                         }
                     }
                 }
@@ -94,6 +108,7 @@ struct LauncherView: View {
                         .disabled(pickedCount == 0)
                     } else {
                         GridLaunchButton(folder: folder)
+                        if model.git[folder] != nil { IsolateToggle() }
                         Button {
                             picking = true
                         } label: {
@@ -113,6 +128,13 @@ struct LauncherView: View {
                 Spacer().frame(height: 30)
             }
             .frame(maxWidth: .infinity)
+    }
+
+    private func card(_ profile: LaunchProfile, index: Int) -> some View {
+        CLICard(profile: profile, keyboardFocus: !picking && index == model.launcherIndex, folder: folder, picking: picking, count: picked[profile.id] ?? 0,
+                canAdd: pickedCount < AppModel.maxPanes, onCount: { picked[profile.id] = $0 == 0 ? nil : $0 }) {
+            activate(profile)
+        }
     }
 
     private var pickedCount: Int { picked.values.reduce(0, +) }
@@ -227,27 +249,55 @@ struct CLICard: View {
         let config = ready && provider.isAgent ? model.config(provider, in: folder) : nil
         let picked = count > 0 || keyboardFocus
         Button(action: action) {
-            HStack(spacing: 14) {
-                FaceView(figure: provider.figure, scale: 3.6, waving: hovering && ready, sleeping: !ready, seed: provider.id.count)
+            if ready {
+                full(provider: provider, config: config, picked: picked)
+            } else {
+                // Not installed: a small chip, not a card that competes with the real ones.
+                HStack(spacing: 10) {
+                    FaceView(figure: provider.figure, scale: 2.4, sleeping: true, seed: provider.id.count)
+                        .opacity(hovering ? 0.9 : 0.55)
+                    Text(profile.isCustom ? profile.name : provider.name)
+                        .font(.mono(12, .medium))
+                        .foregroundStyle(hovering ? Palette.text : Palette.muted)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.down.circle")
+                        .font(.system(size: 12))
+                        .foregroundStyle(hovering ? provider.swiftColor : Palette.faint)
+                }
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8).fill(picked || hovering ? Palette.raised : Palette.panel))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(picked || hovering ? provider.swiftColor.opacity(0.4) : Palette.border.opacity(0.7)))
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(ready ? "\(provider.tagline). Opens in a new tab in \(URL(fileURLWithPath: folder).lastPathComponent)." : "\(provider.name) isn't installed. Click to see how.")
+    }
+
+    private func full(provider: Provider, config: AgentConfiguration?, picked: Bool) -> some View {
+        HStack(spacing: 14) {
+                FaceView(figure: provider.figure, scale: 3.6, waving: hovering, seed: provider.id.count)
                     .frame(width: 36, height: 22)
-                    .opacity(ready ? 1 : 0.55)
-                VStack(alignment: .leading, spacing: 3) {
+                                    VStack(alignment: .leading, spacing: 3) {
                     Text(profile.isCustom ? profile.name : provider.name)
                         .font(.mono(13.5, .semibold))
-                        .foregroundStyle(ready ? provider.swiftColor : Palette.muted)
+                        .foregroundStyle(provider.swiftColor)
                         .lineLimit(1)
-                    Text(subtitle(ready: ready, config: config))
+                    Text(subtitle(ready: true, config: config))
                         .font(.mono(10.5))
-                        .foregroundStyle(ready ? Palette.muted : Palette.faint)
+                        .foregroundStyle(Palette.muted)
                         .lineLimit(1)
-                    if ready, let config {
+                    if let config {
                         Text("\(config.skills.count) skills · \(config.mcpServers.count) MCP" + (config.customAgents.isEmpty ? "" : " · \(config.customAgents.count) agents"))
                             .font(.mono(10))
                             .foregroundStyle(Palette.faint)
                     }
                 }
                 Spacer(minLength: 0)
-                if picking, ready {
+                if picking {
                     if count > 0 {
                         HStack(spacing: 6) {
                             CountButton(symbol: "minus") { onCount(count - 1) }
@@ -257,21 +307,13 @@ struct CLICard: View {
                     } else {
                         Image(systemName: "circle").foregroundStyle(Palette.faint).font(.system(size: 16))
                     }
-                } else if !ready {
-                    Text("install").font(.mono(10)).foregroundStyle(Palette.faint)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .overlay(Capsule().stroke(Palette.border))
                 }
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 10).fill(picked ? Palette.selected : hovering ? Palette.hover : Palette.raised))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(picked || hovering ? provider.swiftColor.opacity(ready ? 0.8 : 0.3) : Palette.border))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(picked || hovering ? provider.swiftColor.opacity(0.8) : Palette.border))
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .help(ready ? "\(provider.tagline). Opens in a new tab in \(URL(fileURLWithPath: folder).lastPathComponent)." : "\(provider.name) isn't installed. Click to see how.")
     }
 
     private func subtitle(ready: Bool, config: AgentConfiguration?) -> String {

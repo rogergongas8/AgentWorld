@@ -31,7 +31,7 @@ enum DebugControl {
             let argument = parts.count > 1 ? parts[1] : ""
             switch parts.first {
             case "snapshot": snapshot(to: argument)
-            case "panel": model.enterPanel()
+            case "panel": if argument == "off" { model.leavePanel() } else { model.enterPanel() }
             case "commit": model.showsCommit = true
             case "render-stories":
                 if let image = Stories.contactSheet().cgImage(factor: 4) {
@@ -50,9 +50,14 @@ enum DebugControl {
                 }
             case "map-select": model.mapFocus = argument
             case "island":
-                // island expand | collapse | shot <png>
+                // island expand | collapse | shot <png> | mouse <dx> <dy>|off (from the notch's top center)
                 if argument == "expand" { NotchIsland.shared.setExpanded(true) }
                 else if argument == "collapse" { NotchIsland.shared.setExpanded(false) }
+                else if argument.hasPrefix("mouse ") {
+                    let numbers = argument.dropFirst(6).split(separator: " ").compactMap { Double($0) }
+                    if numbers.count == 2 { NotchIsland.shared.simulateMouse(dx: numbers[0], dy: numbers[1]) }
+                    else { NotchIsland.shared.stopSimulatingMouse() }
+                }
                 else if argument.hasPrefix("shot ") { NotchIsland.shared.snapshot(to: String(argument.dropFirst(5))) }
             case "map-close": model.showsMap = false
             case "map-camera": model.mapCamera = argument.split(separator: " ").compactMap { Double($0) }
@@ -150,8 +155,8 @@ enum DebugControl {
                 // render-card <skill or agent name> <png>: the detail popover, drawn offscreen.
                 let words = argument.split(separator: " ", maxSplits: 1).map(String.init)
                 if words.count == 2 { renderCard(named: words[0], to: words[1], model: model) }
-            case "keys":
-                // keys down down return | esc | u… : fed to the key router like real presses.
+            case "press":
+                // press down down return | esc | u… : fed to the key router like real presses.
                 for name in argument.split(separator: " ").map(String.init) { press(name, model: model) }
             case "cmd":
                 // cmd <key>: a real ⌘-key press sent through the app, as the keyboard would
@@ -173,7 +178,14 @@ enum DebugControl {
                 let line = "selected=\(tabs.firstIndex { $0.id == model.selectedTabID }.map { $0 + 1 } ?? 0)/\(tabs.count) "
                     + "launcher=\(model.showsLauncher) responder=\(String(describing: NSApp.keyWindow?.firstResponder.map { type(of: $0) }))\n"
                 try? line.write(toFile: argument, atomically: true, encoding: .utf8)
-            case "panel": if argument == "on" { model.enterPanel() } else { model.leavePanel() }
+            case "palette-close": model.showsPalette = false
+            case "isolate": UserDefaults.standard.set(argument != "off", forKey: AppModel.isolateKey)
+            case "worktree-apply", "worktree-remove":
+                // worktree-apply <name> | worktree-remove <name>: what the card's buttons do.
+                if let state = model.worktrees[model.selectedFolder]?.first(where: { $0.worktree.name == argument }) {
+                    if parts.first == "worktree-apply" { model.applyWorktree(state, in: model.selectedFolder) }
+                    else { model.removeWorktree(state, in: model.selectedFolder) }
+                }
             case "shortcuts": model.showsShortcuts = argument != "off"
             case "type":
                 model.selectedTab?.sessions.first?.type(argument)

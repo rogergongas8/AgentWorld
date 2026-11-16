@@ -15,6 +15,8 @@ struct AgentWorldApp: App {
         NSApplication.shared.setActivationPolicy(.regular)
         let arguments = CommandLine.arguments
         let folder = arguments.firstIndex(of: "--cwd").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+            // `--cwd ..` or a relative path: the workspace is the real folder, named after it.
+            .map { URL(fileURLWithPath: $0).standardizedFileURL.path }
         _model = StateObject(wrappedValue: AppModel(folder: folder))
         DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
     }

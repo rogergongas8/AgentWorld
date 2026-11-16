@@ -25,6 +25,9 @@ happened. AgentWorld makes that a built-in feature instead of a habit:
 - **Agents in touch.** A board of who is doing what and which files each one
   edited, messages between agents in the same workspace, and a warning when two
   of them edit the same file.
+- **Agents working apart.** Switch on "Isolate agents" and each one gets its
+  own git worktree and branch, so two never edit the same file. Their work
+  comes back as ordinary changes to review, commit or discard.
 - **See what happened.** Uncommitted files, which agent touched each one, and
   the diff, whichever CLI it was.
 

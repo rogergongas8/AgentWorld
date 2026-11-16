@@ -200,7 +200,8 @@ extension AppModel {
         switch event.keyCode {
         case 125: panel.move(1, count: count)                        // ↓
         case 126: panel.move(-1, count: count)                       // ↑
-        case 124, 48 where !event.modifierFlags.contains(.shift):    // → / tab
+        case 124,                                                    // →
+             48 where !event.modifierFlags.contains(.shift):         // tab
             panel.cycleSection(1)
         case 123, 48: panel.cycleSection(-1)                         // ← / ⇧tab
         case 36, 76:                                                 // return
