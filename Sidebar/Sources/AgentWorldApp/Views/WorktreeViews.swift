@@ -242,6 +242,12 @@ struct WorktreeCard: View {
                 }
                 .font(.mono(9.5))
             }
+            if summary.behind > 0 {
+                CardAction(symbol: "arrow.triangle.2.circlepath",
+                           help: "Your project has \(summary.behind) new commit\(summary.behind == 1 ? "" : "s") this worktree lacks: bring them in so the agent builds on them") {
+                    model.updateWorktree(state, in: folder)
+                }
+            }
             CardAction(symbol: "arrow.down.to.line", help: summary.isEmpty ? "Nothing to bring in yet"
                        : summary.inProject ? "Its work is already in the project"
                        : "Bring its work into the project as changes to review and commit" + (busy ? " (it is still working: you'll get what it has so far)" : "")) {
@@ -252,7 +258,9 @@ struct WorktreeCard: View {
             CardAction(symbol: "folder", help: "Show the worktree in Finder") {
                 NSWorkspace.shared.open(URL(fileURLWithPath: state.worktree.path))
             }
-            CardAction(symbol: "trash", help: "Delete this worktree and its branch" + (sessions.isEmpty ? "" : " (closes its agent)")) {
+            CardAction(symbol: summary.inProject ? "checkmark.circle" : "trash",
+                       help: summary.inProject ? "Done: its work is in the project, remove this worktree" + (sessions.isEmpty ? "" : " (closes its agent)")
+                       : "Delete this worktree and its branch" + (sessions.isEmpty ? "" : " (closes its agent)")) {
                 model.removeWorktree(state, in: folder)
             }
         }
@@ -264,10 +272,16 @@ struct WorktreeCard: View {
     }
 
     private func detail(_ summary: WorktreeSummary, open: Bool) -> String {
-        if summary.isEmpty { return open ? "no changes yet" : "no changes · its agent is closed" }
         if summary.inProject { return "✓ in the project · \(summary.files) file\(summary.files == 1 ? "" : "s")" }
-        var parts = ["\(summary.files) file\(summary.files == 1 ? "" : "s")"]
-        if summary.commits > 0 { parts.append("\(summary.commits) commit\(summary.commits == 1 ? "" : "s")") }
+        var parts: [String] = []
+        if summary.isEmpty {
+            parts.append("no changes")
+        } else {
+            parts.append("\(summary.files) file\(summary.files == 1 ? "" : "s")")
+            if summary.commits > 0 { parts.append("\(summary.commits) commit\(summary.commits == 1 ? "" : "s")") }
+        }
+        // Behind comes before the rest of the line, which a narrow panel cuts.
+        if summary.behind > 0 { parts.insert("\(summary.behind) behind", at: min(1, parts.count)) }
         if !open { parts.append("agent closed") }
         return parts.joined(separator: " · ")
     }

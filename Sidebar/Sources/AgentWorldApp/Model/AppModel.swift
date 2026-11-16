@@ -92,6 +92,10 @@ final class AppModel: ObservableObject {
     var historySearch: Task<Void, Never>?
     /// Workspace → the pull request of its current branch, when it has one.
     @Published var pullRequests: [String: PullRequest] = [:]
+    /// The message and button shown for a few seconds after discarding.
+    @Published var undoOffer: UndoOffer?
+    /// The last discard that can still be undone (⌘K › Undo).
+    @Published var lastDiscard: DiscardBackup?
     var pullRequestsReadAt: [String: Date] = [:]
     @Published var onGitHub: [String: Bool] = [:]
     /// Tokens by CLI and day, refreshed every 30 s.

@@ -94,6 +94,12 @@ using each CLI's own features rather than Claude-only logic.
   top edge, a lighter material for the side columns than for the terminals, a
   choice of highlight color (Settings › Appearance), and panels and sheets that
   ease in with a spring.
+- **Undo a discard**: what a discard throws away is kept for a day; a toast
+  ("Discarded 3 files · Undo", ⇧⌘Z) and ⌘K › Undo put it back, except files
+  edited since (those are left alone and listed).
+- **Worktrees catch up**: a card shows how many commits the project is ahead and
+  one click merges them in (backed out on a clash); "done" removes a worktree
+  whose work is already in the project, without asking.
 - **Saved prompts** (Settings › Prompts, ⌘K › Prompts) and **search inside past
   conversations** from ⌘K, with a snippet of what matched.
 

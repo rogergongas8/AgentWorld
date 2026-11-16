@@ -192,12 +192,24 @@ enum DebugControl {
             case "diff-type":
                 NotificationCenter.default.post(name: .debugDiffEdit, object: argument.replacingOccurrences(of: "\\n", with: "\n"))
             case "isolate": UserDefaults.standard.set(argument != "off", forKey: AppModel.isolateKey)
-            case "worktree-apply", "worktree-remove":
-                // worktree-apply <name> | worktree-remove <name>: what the card's buttons do.
+            case "worktree-apply", "worktree-remove", "worktree-update":
+                // worktree-apply|update|remove <name>: what the card's buttons do.
                 if let state = model.worktrees[model.selectedFolder]?.first(where: { $0.worktree.name == argument }) {
-                    if parts.first == "worktree-apply" { model.applyWorktree(state, in: model.selectedFolder) }
-                    else { model.removeWorktree(state, in: model.selectedFolder) }
+                    switch parts.first {
+                    case "worktree-apply": model.applyWorktree(state, in: model.selectedFolder)
+                    case "worktree-update": model.updateWorktree(state, in: model.selectedFolder)
+                    default: model.removeWorktree(state, in: model.selectedFolder)
+                    }
                 }
+            case "discard-quiet":
+                // discard-quiet: discard every change without asking (nothing to the Trash), as the toast would follow.
+                if let work = model.changes[model.selectedFolder] {
+                    let root = work.root
+                    _ = GitChanges.discard(work.files, root: root, toTrash: false)
+                    model.refreshChanges(model.selectedFolder)
+                    model.offerUndo(root: root)
+                }
+            case "undo-last": model.undoLastDiscard()
             case "shortcuts": model.showsShortcuts = argument != "off"
             case "type":
                 model.selectedTab?.sessions.first?.type(argument)

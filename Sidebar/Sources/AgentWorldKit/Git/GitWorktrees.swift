@@ -31,6 +31,8 @@ public struct WorktreeSummary: Sendable, Equatable {
     public var uncommitted = 0
     /// All of its work is already in the project's files (brought in, committed or not).
     public var inProject = false
+    /// Commits the project has gained that the worktree doesn't have yet.
+    public var behind = 0
 
     public var isEmpty: Bool { commits == 0 && files == 0 && uncommitted == 0 }
 
@@ -165,6 +167,7 @@ public enum GitWorktrees {
         var summary = WorktreeSummary()
         guard let head = GitChanges.run(["rev-parse", "HEAD"], in: root)?.trimmingCharacters(in: .whitespacesAndNewlines),
               let base = GitChanges.run(["merge-base", "HEAD", head], in: worktree.path)?.trimmingCharacters(in: .whitespacesAndNewlines) else { return summary }
+        summary.behind = Int(GitChanges.run(["rev-list", "--count", "HEAD.." + head], in: worktree.path)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0
         summary.commits = Int(GitChanges.run(["rev-list", "--count", base + "..HEAD"], in: worktree.path)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0
         for line in (GitChanges.run(["diff", "--numstat", base], in: worktree.path) ?? "").split(separator: "\n") {
             let parts = line.split(separator: "\t")
@@ -202,6 +205,27 @@ public enum GitWorktrees {
         }
         if let failure = GitChanges.runReporting(["merge", "--squash", "--no-commit", worktree.branch], in: root) {
             GitChanges.run(["reset", "--merge"], in: root, allowFailure: true)
+            return failure
+        }
+        return nil
+    }
+
+    /// Brings what the project has gained since the worktree was made into the worktree, so the
+    /// agent works on top of it and its work comes back without clashing. The agent's own
+    /// uncommitted work is committed first (a merge needs a clean tree). Only what the
+    /// project has *committed* comes along. Returns git's complaint, nil when it worked; on a
+    /// conflict the worktree is left as it was.
+    public static func update(_ worktree: GitWorktree, root: String) -> String? {
+        guard let head = GitChanges.run(["rev-parse", "HEAD"], in: root)?.trimmingCharacters(in: .whitespacesAndNewlines), !head.isEmpty else {
+            return "The project has no commits to bring in."
+        }
+        let pending = GitChanges.run(["status", "--porcelain=v1", "--untracked-files=all"], in: worktree.path) ?? ""
+        if !pending.isEmpty {
+            if let failure = GitChanges.runReporting(["add", "-A"], in: worktree.path) { return failure }
+            if let failure = GitChanges.runReporting(["commit", "-q", "-m", "Work in \(worktree.name)"], in: worktree.path) { return failure }
+        }
+        if let failure = GitChanges.runReporting(["merge", "--no-edit", "-q", head], in: worktree.path) {
+            GitChanges.run(["merge", "--abort"], in: worktree.path, allowFailure: true)
             return failure
         }
         return nil

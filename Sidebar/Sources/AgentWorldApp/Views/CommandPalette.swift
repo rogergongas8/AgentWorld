@@ -410,6 +410,12 @@ struct PaletteItem: Identifiable {
             })
         }
 
+        if let backup = model.lastDiscard {
+            items.append(PaletteItem(id: "act:undo-discard", kind: "undo", title: "Undo the last discard",
+                                     subtitle: "\(backup.summary) · \(AppModel.ago(backup.date))", symbol: "arrow.uturn.backward",
+                                     color: Palette.warning, keywords: "undo discard restore bring back git", weight: 4) { $0.undoLastDiscard() })
+        }
+
         // Your saved prompts, typed into the terminal you're in (you add the rest and press return).
         for prompt in model.prompts {
             items.append(PaletteItem(id: "prompt:\(prompt.id)", kind: "prompt", title: prompt.title, subtitle: prompt.text,

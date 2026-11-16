@@ -68,11 +68,38 @@ extension AppModel {
         }
     }
 
+    /// Brings what the project has committed since into a worktree, so the agent builds on it.
+    func updateWorktree(_ state: WorktreeState, in folder: String) {
+        let worktree = state.worktree
+        let working = sessions(in: worktree).contains { $0.status.tone == .busy }
+        if working || state.summary.uncommitted > 0 {
+            let alert = NSAlert()
+            alert.messageText = "Update \(worktree.name) now?"
+            alert.informativeText = (working ? "Its agent is still working. " : "")
+                + "Its uncommitted work is saved as a commit first, then your project's \(state.summary.behind) new commit"
+                + "\(state.summary.behind == 1 ? "" : "s") are merged in. If they clash, nothing changes."
+            alert.addButton(withTitle: "Update")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        Task.detached(priority: .userInitiated) {
+            let failure = GitWorktrees.update(worktree, root: folder)
+            await MainActor.run {
+                self.refreshWorktrees(folder)
+                if let failure {
+                    self.tell("\(worktree.name) couldn't be updated",
+                              failure + "\n\nYour project and that worktree both changed the same lines. Nothing was changed: ask its agent to merge the project's branch, or finish and bring its work in first.")
+                }
+            }
+        }
+    }
+
     /// Deletes a worktree and its branch, closing the agents in it. Asks first
     /// when there is work in it that the project doesn't have.
     func removeWorktree(_ state: WorktreeState, in folder: String) {
         let worktree = state.worktree
-        if !state.summary.isEmpty {
+        // Its work already lives in the project: nothing is lost by removing it.
+        if !state.summary.isEmpty, !state.summary.inProject {
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.messageText = "Delete \(worktree.name) and its work?"
@@ -109,6 +136,7 @@ extension AppModel {
             await MainActor.run {
                 self.refreshChanges(folder)
                 if let failure { self.tell("Not everything could be discarded", failure) }
+                self.offerUndo(root: root)
             }
         }
     }

@@ -3,6 +3,9 @@ import Testing
 @testable import AgentWorldKit
 
 @Suite struct GitChangesTests {
+    /// Where these tests keep their undo backups: never the real folder.
+    private let undoHome = FileManager.default.temporaryDirectory.appendingPathComponent("aw-undo-\(UUID().uuidString)", isDirectory: true)
+
     private func repository() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("aw-git-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -67,6 +70,44 @@ import Testing
         #expect(GitChanges.read(folder.path) == nil)
     }
 
+    @Test func aWorktreeCatchesUpWithTheProject() throws {
+        let repo = try repository()
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("aw-up-\(UUID().uuidString)", isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: repo)
+            try? FileManager.default.removeItem(at: home)
+        }
+        try "a\n".write(to: repo.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+        try "x\n".write(to: repo.appendingPathComponent("x.txt"), atomically: true, encoding: .utf8)
+        GitChanges.run(["add", "."], in: repo.path)
+        GitChanges.run(["commit", "-q", "-m", "start"], in: repo.path)
+        let worktree = try GitWorktrees.add(root: repo.path, prefix: "claude", base: home).get()
+        let other = try GitWorktrees.add(root: repo.path, prefix: "kiro", base: home).get()
+        #expect(GitWorktrees.summary(worktree, root: repo.path).behind == 0)
+
+        // The project moves on while the agent works on another file, uncommitted.
+        try "b\n".write(to: repo.appendingPathComponent("b.txt"), atomically: true, encoding: .utf8)
+        GitChanges.run(["add", "."], in: repo.path)
+        GitChanges.run(["commit", "-q", "-m", "more"], in: repo.path)
+        try "mine\n".write(to: URL(fileURLWithPath: worktree.path).appendingPathComponent("mine.txt"), atomically: true, encoding: .utf8)
+        #expect(GitWorktrees.summary(worktree, root: repo.path).behind == 1)
+
+        #expect(GitWorktrees.update(worktree, root: repo.path) == nil)
+        #expect(GitWorktrees.summary(worktree, root: repo.path).behind == 0)
+        let wt = URL(fileURLWithPath: worktree.path)
+        #expect(FileManager.default.fileExists(atPath: wt.appendingPathComponent("b.txt").path))
+        #expect(try String(contentsOf: wt.appendingPathComponent("mine.txt"), encoding: .utf8) == "mine\n")
+        #expect(GitChanges.read(worktree.path)?.changes.isEmpty == true)   // its own work was committed, nothing left hanging
+
+        // A real clash: the other worktree changed x.txt too, and the project then did.
+        try "theirs\n".write(to: URL(fileURLWithPath: other.path).appendingPathComponent("x.txt"), atomically: true, encoding: .utf8)
+        try "project\n".write(to: repo.appendingPathComponent("x.txt"), atomically: true, encoding: .utf8)
+        GitChanges.run(["commit", "-q", "-am", "project edits x"], in: repo.path)
+        #expect(GitWorktrees.update(other, root: repo.path) != nil)
+        #expect(GitChanges.read(other.path)?.changes.isEmpty == true)   // the merge was backed out
+        #expect(try String(contentsOf: URL(fileURLWithPath: other.path).appendingPathComponent("x.txt"), encoding: .utf8) == "theirs\n")
+    }
+
     @Test func preparesAWorktreeWithIgnoredFiles() throws {
         let repo = try repository()
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("aw-prep-\(UUID().uuidString)", isDirectory: true)
@@ -94,6 +135,44 @@ import Testing
         #expect(GitWorktrees.remove(worktree, root: repo.path) == nil)
     }
 
+    @Test func undoPutsDiscardedWorkBackUnlessItChanged() throws {
+        let repo = try repository()
+        defer {
+            try? FileManager.default.removeItem(at: repo)
+            try? FileManager.default.removeItem(at: undoHome)
+        }
+        try "one\n".write(to: repo.appendingPathComponent("kept.txt"), atomically: true, encoding: .utf8)
+        try "bye\n".write(to: repo.appendingPathComponent("gone.txt"), atomically: true, encoding: .utf8)
+        GitChanges.run(["add", "."], in: repo.path)
+        GitChanges.run(["commit", "-q", "-m", "start"], in: repo.path)
+        try "changed\n".write(to: repo.appendingPathComponent("kept.txt"), atomically: true, encoding: .utf8)
+        try FileManager.default.removeItem(at: repo.appendingPathComponent("gone.txt"))
+        try "brand new\n".write(to: repo.appendingPathComponent("fresh.txt"), atomically: true, encoding: .utf8)
+
+        let all = try #require(GitChanges.read(repo.path)).changes
+        #expect(GitChanges.discard(all, root: repo.path, toTrash: false, undoBase: undoHome) == nil)
+        #expect(GitChanges.read(repo.path)?.changes.isEmpty == true)
+        let backup = try #require(DiscardUndo.latest(root: repo.path, base: undoHome))
+        #expect(backup.summary == "3 files")
+
+        // Nothing touched since: all three come back, the deleted one deleted again.
+        let result = DiscardUndo.undo(backup, base: undoHome)
+        #expect(Set(result.restored) == ["kept.txt", "gone.txt", "fresh.txt"] && result.skipped.isEmpty)
+        #expect(try String(contentsOf: repo.appendingPathComponent("kept.txt"), encoding: .utf8) == "changed\n")
+        #expect(try String(contentsOf: repo.appendingPathComponent("fresh.txt"), encoding: .utf8) == "brand new\n")
+        #expect(!FileManager.default.fileExists(atPath: repo.appendingPathComponent("gone.txt").path))
+        #expect(DiscardUndo.latest(root: repo.path, base: undoHome) == nil)   // used up
+
+        // Discard again, then edit one of the files before undoing: that one is left alone.
+        let again = try #require(GitChanges.read(repo.path)).changes
+        #expect(GitChanges.discard(again, root: repo.path, toTrash: false, undoBase: undoHome) == nil)
+        try "typed after the discard\n".write(to: repo.appendingPathComponent("kept.txt"), atomically: true, encoding: .utf8)
+        let second = DiscardUndo.undo(try #require(DiscardUndo.latest(root: repo.path, base: undoHome)), base: undoHome)
+        #expect(second.skipped == ["kept.txt"])
+        #expect(Set(second.restored) == ["gone.txt", "fresh.txt"])
+        #expect(try String(contentsOf: repo.appendingPathComponent("kept.txt"), encoding: .utf8) == "typed after the discard\n")
+    }
+
     @Test func discardsOneBlockOfAFile() throws {
         let repo = try repository()
         defer { try? FileManager.default.removeItem(at: repo) }
@@ -111,7 +190,7 @@ import Testing
         #expect(parts.hunks[0].contains("+three"))
 
         // The first block goes back; the second stays.
-        #expect(GitChanges.discardHunk(0, of: change, root: repo.path) == nil)
+        #expect(GitChanges.discardHunk(0, of: change, root: repo.path, undoBase: undoHome) == nil)
         let now = try String(contentsOf: repo.appendingPathComponent("long.txt"), encoding: .utf8)
         #expect(now.contains("line 3\n") && !now.contains("three"))
         #expect(now.contains("thirty-seven"))
@@ -119,8 +198,8 @@ import Testing
         #expect(left.hunks.count == 1)
 
         // A block that no longer exists is refused, not guessed at.
-        #expect(GitChanges.discardHunk(5, of: change, root: repo.path) != nil)
-        #expect(GitChanges.discardHunk(0, of: try #require(GitChanges.read(repo.path)).changes[0], root: repo.path) == nil)
+        #expect(GitChanges.discardHunk(5, of: change, root: repo.path, undoBase: undoHome) != nil)
+        #expect(GitChanges.discardHunk(0, of: try #require(GitChanges.read(repo.path)).changes[0], root: repo.path, undoBase: undoHome) == nil)
         #expect(GitChanges.read(repo.path)?.changes.isEmpty == true)
     }
 
@@ -141,13 +220,13 @@ import Testing
         let changes = try #require(GitChanges.read(repo.path)).changes
         // Only two of the four: the rest must be left alone.
         let chosen = changes.filter { ["kept.txt", "staged.txt"].contains($0.path) }
-        #expect(GitChanges.discard(chosen, root: repo.path, toTrash: false) == nil)
+        #expect(GitChanges.discard(chosen, root: repo.path, toTrash: false, undoBase: undoHome) == nil)
         #expect(try String(contentsOf: repo.appendingPathComponent("kept.txt"), encoding: .utf8) == "one\n")
         #expect(!FileManager.default.fileExists(atPath: repo.appendingPathComponent("staged.txt").path))
         #expect(FileManager.default.fileExists(atPath: repo.appendingPathComponent("fresh.txt").path))
         #expect(Set(try #require(GitChanges.read(repo.path)).changes.map(\.path)) == ["gone.txt", "fresh.txt"])
 
-        #expect(GitChanges.discard(try #require(GitChanges.read(repo.path)).changes, root: repo.path, toTrash: false) == nil)
+        #expect(GitChanges.discard(try #require(GitChanges.read(repo.path)).changes, root: repo.path, toTrash: false, undoBase: undoHome) == nil)
         #expect(GitChanges.read(repo.path)?.changes.isEmpty == true)
         #expect(FileManager.default.fileExists(atPath: repo.appendingPathComponent("gone.txt").path))
     }

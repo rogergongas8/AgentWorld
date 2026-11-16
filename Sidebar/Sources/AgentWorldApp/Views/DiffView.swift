@@ -179,6 +179,7 @@ struct DiffSheet: View {
             let failure = await Task.detached(priority: .userInitiated) { GitChanges.discardHunk(block, of: change, root: root) }.value
             if let failure { model.tell("That block couldn't be discarded", failure) }
             model.refreshChanges(open.folder)
+            model.offerUndo(root: root)
             await load(root: root)
             if lines.isEmpty { model.openChange = nil }
         }

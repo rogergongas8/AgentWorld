@@ -30,6 +30,7 @@ struct AgentWorldApp: App {
                     ControlServer.start(model: model)
                     MenuBarStatus.shared.start(model: model)
                     model.followFocus()
+                    model.refreshLastDiscard()
                 }
                 .frame(minWidth: 980, minHeight: 620)
                 .preferredColorScheme(.dark)

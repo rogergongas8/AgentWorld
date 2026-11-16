@@ -71,10 +71,12 @@ public enum GitChanges {
 
     /// Undoes one block of a modified file's diff (the `index`th, from 0), leaving
     /// the rest of the file's changes alone. Returns git's complaint, nil on success.
-    public static func discardHunk(_ index: Int, of change: FileChange, root: String) -> String? {
+    public static func discardHunk(_ index: Int, of change: FileChange, root: String, undoBase: URL? = nil) -> String? {
         guard change.kind == .modified else { return "Only a modified file can be undone block by block." }
         let parts = splitDiff(diff(change, root: root))
         guard parts.hunks.indices.contains(index) else { return "The file changed since you opened it: look at it again." }
+        let kept = DiscardUndo.begin(paths: [change.path], root: root, summary: "a block of \(change.name)", base: undoBase)
+        defer { if let kept { DiscardUndo.finish(kept, base: undoBase) } }
         let patch = FileManager.default.temporaryDirectory.appendingPathComponent("aw-hunk-\(UUID().uuidString).patch")
         defer { try? FileManager.default.removeItem(at: patch) }
         do { try (parts.header + parts.hunks[index]).write(to: patch, atomically: true, encoding: .utf8) }
@@ -95,8 +97,12 @@ public enum GitChanges {
     /// Puts files back as they are in HEAD: edits are undone, deleted files come
     /// back, and new files go to the Trash (never erased outright, so a slip can
     /// be undone from Finder). Returns what went wrong, nil when all of it worked.
-    public static func discard(_ changes: [FileChange], root: String, toTrash: Bool = true) -> String? {
+    public static func discard(_ changes: [FileChange], root: String, toTrash: Bool = true, undoBase: URL? = nil) -> String? {
         var problems: [String] = []
+        // What goes is kept for a day, so it can be undone.
+        let kept = DiscardUndo.begin(paths: changes.map(\.path), root: root,
+                                     summary: changes.count == 1 ? changes[0].name : "\(changes.count) files", base: undoBase)
+        defer { if let kept { DiscardUndo.finish(kept, base: undoBase) } }
         for change in changes {
             let url = URL(fileURLWithPath: root).appendingPathComponent(change.path)
             switch change.kind {

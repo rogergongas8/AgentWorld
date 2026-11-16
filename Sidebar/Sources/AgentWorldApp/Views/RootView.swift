@@ -49,6 +49,7 @@ struct RootView: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay(alignment: .bottom) { UndoToast().padding(.bottom, 64) }
         .overlay { overlays }
         .animation(.spring(response: 0.3, dampingFraction: 0.88), value: overlayState)
         .background { Shortcuts() }
