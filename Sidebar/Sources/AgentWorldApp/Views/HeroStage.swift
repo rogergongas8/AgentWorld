@@ -307,6 +307,8 @@ struct SessionMeta: View {
             let window = (store.context.model?.contains("[1m]") ?? false) || used > 200_000 ? 1_000_000 : 200_000
             let fraction = min(1, Double(used) / Double(window))
             let color = fraction > 0.8 ? Palette.error : fraction > 0.6 ? Palette.warning : Palette.live
+            let base = min(store.firstContext ?? 0, used)
+            let baseFraction = base >= 15_000 ? min(1, Double(base) / Double(window)) : 0
             VStack(alignment: .leading, spacing: 5) {
                 Text(parts(store).joined(separator: " · "))
                     .font(.mono(10))
@@ -318,19 +320,17 @@ struct SessionMeta: View {
                         ZStack(alignment: .leading) {
                             RoundedRectangle(cornerRadius: 2).fill(Color(rgb: Theme.barEmpty))
                             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: geometry.size.width * fraction)
+                            // The first part is what the CLI loaded before you said anything.
+                            if baseFraction > 0 {
+                                RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.28)).frame(width: geometry.size.width * baseFraction)
+                            }
                         }
                     }
                     .frame(height: 6)
                     Text("\(Format.tokens(used))/\(Format.tokens(window))").font(.mono(9.5)).foregroundStyle(Palette.muted)
                 }
-                .help("How much of the conversation's memory (context window) is used. Near full, the CLI starts forgetting early details.")
-                // Most of a fresh chat's context is the CLI's own setup, not what you wrote: say so.
-                if let base = store.firstContext, base >= 15_000 {
-                    Text("\(Format.tokens(base)) was loaded before your first message: its instructions, your skills and tools. /context shows the split.")
-                        .font(.mono(9.5)).foregroundStyle(Palette.faint)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .help("Claude Code sends its own instructions, every skill's description, the tools of your MCP servers and your memory with every chat. Fewer skills and MCP servers enabled for a project means a lighter start.")
-                }
+                .help("Context window: \(Format.tokens(used)) of \(Format.tokens(window)) used. Near full, the CLI starts forgetting early details."
+                      + (baseFraction > 0 ? "\n\nThe lighter first part (\(Format.tokens(base))) was already there before your first message: the CLI's own instructions, your skills and the tools of your MCP servers. /context shows the split; fewer skills and MCP servers enabled for a project means a lighter start." : ""))
             }
         } else {
             // Nothing to say before the first prompt: the line keeps its height, not a hint to read.

@@ -29,14 +29,13 @@ struct RootView: View {
                     .frame(width: 250)
                     .background(Palette.panel)
                     .background { if Palette.glass > 0 { BlurBehindWindow(material: .sidebar) } }
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+
                 Rectangle().fill(Palette.border).frame(width: 1)
             }
             CodeArea()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Palette.background)
         }
-        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: model.showsSidebar)
         .id(lookID)
         .background(Palette.background)
         .background { if preferences.glass > 0 { BlurBehindWindow().ignoresSafeArea() } }
@@ -202,7 +201,8 @@ struct SidebarToggle: View {
 
     var body: some View {
         ChromeButton(symbol: "sidebar.left", active: model.showsSidebar, help: "Show or hide workspaces (⌃⌘S)") {
-            withAnimation(.easeOut(duration: 0.18)) { model.showsSidebar.toggle() }
+            // No animation: a changing width resizes every terminal at each frame, and a full-screen CLI redraws each time.
+            model.showsSidebar.toggle()
         }
     }
 }

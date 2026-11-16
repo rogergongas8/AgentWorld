@@ -26,10 +26,8 @@ struct CodeArea: View {
                         .frame(width: 340)
                         .background(Palette.panel)
                         .background { if Palette.glass > 0 { BlurBehindWindow(material: .sidebar) } }
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .animation(.spring(response: 0.34, dampingFraction: 0.86), value: model.showsInspector)
         }
     }
 }

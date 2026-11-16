@@ -92,7 +92,7 @@ struct AgentWorldApp: App {
             }
             CommandMenu("View") {
                 Button(model.showsSidebar ? "Hide Workspaces" : "Show Workspaces") {
-                    withAnimation(.easeOut(duration: 0.18)) { model.showsSidebar.toggle() }
+                    model.showsSidebar.toggle()
                 }
                 .keyboardShortcut("s", modifiers: [.command, .control])
                 Button(model.showsInspector ? "Hide Panel" : "Show Panel") { model.showsInspector.toggle() }

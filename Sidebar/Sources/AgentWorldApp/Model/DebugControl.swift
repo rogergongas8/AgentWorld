@@ -87,6 +87,19 @@ enum DebugControl {
                     window.setFrame(frame, display: true)
                 }
             case "rename-tab": model.selectedTab?.customTitle = argument.isEmpty ? nil : argument
+            case "render-meta":
+                // render-meta <png>: the context meter of a stage card, drawn offscreen at the panel's width.
+                let store = SessionStore()
+                store.apply(TranscriptEvent(timestamp: Date(), kind: .context(SessionContext(model: "claude-sonnet-5-5", gitBranch: "main"))))
+                store.apply(TranscriptEvent(timestamp: Date(), kind: .usage(messageId: "a", TokenUsage(input: 2, cacheRead: 28_897, cacheCreation: 34_528, output: 26))))
+                store.apply(TranscriptEvent(timestamp: Date(), kind: .usage(messageId: "b", TokenUsage(input: 3, cacheRead: 60_000, cacheCreation: 2_000, output: 400))))
+                let card = SessionMeta(store: store, isAgent: true, now: Date()).frame(width: 300, height: 30)
+                    .padding(12).background(Palette.panel).environmentObject(model)
+                let renderer = ImageRenderer(content: card)
+                renderer.scale = 2
+                if let image = renderer.nsImage, let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) {
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: argument))
+                }
             case "render-usage":
                 // render-usage <png>: the usage popover, drawn offscreen.
                 if let usage = model.usage {
@@ -166,6 +179,23 @@ enum DebugControl {
             case "press":
                 // press down down return | esc | u… : fed to the key router like real presses.
                 for name in argument.split(separator: " ").map(String.init) { press(name, model: model) }
+            case "menus":
+                // menus <file>: every menu item with its shortcut, to find clashes.
+                func symbol(_ item: NSMenuItem) -> String {
+                    guard !item.keyEquivalent.isEmpty else { return "" }
+                    let m = item.keyEquivalentModifierMask
+                    return (m.contains(.control) ? "⌃" : "") + (m.contains(.option) ? "⌥" : "") + (m.contains(.shift) ? "⇧" : "")
+                        + (m.contains(.command) ? "⌘" : "") + item.keyEquivalent.uppercased()
+                }
+                func dump(_ menu: NSMenu, _ path: String) -> [String] {
+                    menu.items.flatMap { item -> [String] in
+                        if item.isSeparatorItem { return [] }
+                        var rows = [String(format: "%@ > %@  %@", path, item.title, symbol(item))]
+                        if let sub = item.submenu { rows = dump(sub, path + " > " + item.title) }
+                        return rows
+                    }
+                }
+                try? dump(NSApp.mainMenu ?? NSMenu(), "").joined(separator: "\n").write(toFile: argument, atomically: true, encoding: .utf8)
             case "menu":
                 // menu <title>: press that menu item, as a click would.
                 func find(_ menu: NSMenu?) -> NSMenuItem? {
@@ -176,6 +206,10 @@ enum DebugControl {
                     return nil
                 }
                 if let item = find(NSApp.mainMenu), let menu = item.menu, let index = menu.items.firstIndex(of: item) { menu.performActionForItem(at: index) }
+            case "resizes":
+                // resizes <file>: how many times each terminal was resized so far (each one redraws a full-screen CLI).
+                let lines = model.allSessions.map { "\($0.label): resizes=\($0.resizeCount)" }
+                try? lines.joined(separator: "\n").write(toFile: argument, atomically: true, encoding: .utf8)
             case "profiles":
                 // profiles <file>: each launch profile, its CLI kind and whether it was found.
                 let lines = model.profiles.map { "\($0.name): kind=\($0.provider.kind) exec=\(model.executable(for: $0) ?? "nil")" }
@@ -217,6 +251,7 @@ enum DebugControl {
                 // state <file>: which tab is selected and which view has the keys.
                 let tabs = model.tabs(in: model.selectedFolder)
                 let line = "selected=\(tabs.firstIndex { $0.id == model.selectedTabID }.map { $0 + 1 } ?? 0)/\(tabs.count) "
+                    + "inspector=\(model.showsInspector) panelFocused=\(model.panel.isFocused) searching=\(model.panel.searching) "
                     + "launcher=\(model.showsLauncher) responder=\(String(describing: NSApp.keyWindow?.firstResponder.map { type(of: $0) }))\n"
                 try? line.write(toFile: argument, atomically: true, encoding: .utf8)
             case "palette-close": model.showsPalette = false

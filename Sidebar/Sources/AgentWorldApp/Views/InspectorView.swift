@@ -57,7 +57,7 @@ struct InspectorView: View {
         }
         .overlay(alignment: .leading) {
             // Where the keys go: a bar down the edge while the panel has them.
-            if panel.isFocused { Rectangle().fill(Palette.accent).frame(width: 2) }
+            if panel.isFocused { Rectangle().fill(Palette.accent.opacity(0.45)).frame(width: 1) }
         }
     }
 
@@ -203,7 +203,7 @@ struct PanelSearchField: View {
         .padding(.horizontal, 9)
         .frame(height: 28)
         .background(RoundedRectangle(cornerRadius: 7).fill(Palette.background))
-        .overlay(RoundedRectangle(cornerRadius: 7).stroke(panel.searching ? Palette.accent.opacity(0.6) : Palette.border))
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(panel.searching ? Palette.accent.opacity(0.35) : Palette.border))
         .contentShape(Rectangle())
         .onTapGesture { model.searchPanel() }
     }
@@ -260,7 +260,7 @@ struct PanelRow: View {
         .padding(.horizontal, 8)
         .frame(height: extra == nil ? 44 : 56)
         .background(RoundedRectangle(cornerRadius: 7).fill(selected && panel.isFocused ? Palette.selected : hovering ? Palette.hover : .clear))
-        .overlay(RoundedRectangle(cornerRadius: 7).stroke(selected && panel.isFocused ? Palette.accent.opacity(0.6) : .clear))
+        
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         // Double click uses it, right there in the terminal you're in; one click shows its card.

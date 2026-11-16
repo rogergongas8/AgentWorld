@@ -92,6 +92,8 @@ final class PanelNavigator: ObservableObject {
     }
     @Published var selection = 0
     @Published var isFocused = false
+    /// The panel was hidden and the keyboard opened it: leaving it hides it again.
+    var openedFromHidden = false
     /// Crew and Skills show only what comes from here; nil is all of it.
     @Published var origin: Origin?
     /// The row whose detail card is open.
@@ -290,7 +292,12 @@ extension AppModel {
     }
 
     /// Opens the panel with the search going, from ⌘F or its magnifier.
+    /// ⌘F: open the panel on its search; again, and it closes.
     func searchPanel() {
+        if panel.isFocused, panel.searching {
+            leavePanel()
+            return
+        }
         enterPanel()
         panel.searching = true
     }
@@ -349,6 +356,7 @@ extension AppModel {
     }
 
     func enterPanel() {
+        if !showsInspector { panel.openedFromHidden = true }
         showsInspector = true
         if let session = focusedSession { lastPanelSession = session }
         panel.isFocused = true
@@ -356,6 +364,10 @@ extension AppModel {
     }
 
     func leavePanel() {
+        if panel.openedFromHidden {
+            panel.openedFromHidden = false
+            showsInspector = false
+        }
         panel.isFocused = false
         panel.searching = false
         panel.openDetail = nil

@@ -278,7 +278,10 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
 
     // MARK: - LocalProcessTerminalViewDelegate
 
-    nonisolated func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
+    /// How many times the terminal was resized: every one makes a full-screen CLI redraw.
+    nonisolated(unsafe) private(set) var resizeCount = 0
+
+    nonisolated func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) { resizeCount += 1 }
 
     nonisolated func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
         Task { @MainActor in self.title = title }
