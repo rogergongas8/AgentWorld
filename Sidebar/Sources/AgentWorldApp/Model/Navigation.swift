@@ -103,19 +103,7 @@ extension AppModel {
 struct ShortcutsSheet: View {
     @Binding var isPresented: Bool
 
-    static let groups: [(String, [(String, String)])] = [
-        ("Workspaces", [("⌘O", "Add a workspace (folder)"), ("⌘⇧N", "New project…"), ("⌥⌘↑ / ⌥⌘↓", "Previous / next workspace"),
-                        ("⌃⌘S", "Show or hide the workspaces")]),
-        ("Terminals", [("⌘T", "Open a CLI (launcher: arrows + ↩)"), ("⌘⇧[ / ⌘⇧]", "Previous / next tab"),
-                       ("⌃Tab", "Switch terminal (hold ⌃, tab, let go)"), ("⌘1…9", "Go to tab 1…9 (hold ⌘ to see them)"),
-                       ("⌥⌘← / ⌥⌘→", "Previous / next pane"), ("⌥⌘1…9", "Go to pane 1…9 in the tab"), ("⌘D", "Add a pane beside, the same CLI"), ("⌘⇧D", "Add a plain terminal beside"),
-                       ("⌘⇧F", "Zoom the pane"), ("⌘W", "Close the tab"), ("⌘⇧C", "Commit the changes")]),
-        ("Right panel", [("⌘E", "Browse it with the keyboard"), ("↑↓ / j k", "Move"), ("← → / tab", "Crew · Skills · Tools · Tips"),
-                         ("1-5", "Jump to a section"), ("/ or ⌘F", "Search"), ("↩", "Open the card"), ("u", "Use it in the terminal"),
-                         ("e", "Change it (your CLI edits it)"), ("n", "New agent or skill"), ("esc", "Back to the terminal")]),
-        ("Everything", [("⌘K", "Command palette"), ("⌘⇧K", "Kit: every CLI's skills, MCP, plugins"),
-                        ("⌥⌘I", "Show or hide the panel"), ("⌘⇧M", "Project map"), ("⌘,", "Settings"), ("⌘/", "This sheet")]),
-    ]
+    static let groups = Keys.sheet.map { ($0.title, $0.rows.map { ($0.keys, $0.what) }) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -125,7 +113,7 @@ struct ShortcutsSheet: View {
                 Text("esc").font(.mono(10)).foregroundStyle(Palette.faint)
             }
             HStack(alignment: .top, spacing: 28) {
-                VStack(alignment: .leading, spacing: 16) { group(0); group(1) }
+                VStack(alignment: .leading, spacing: 16) { group(0); group(1); group(4) }
                 VStack(alignment: .leading, spacing: 16) { group(2); group(3) }
             }
         }

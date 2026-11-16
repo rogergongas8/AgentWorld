@@ -84,7 +84,21 @@ extension AppModel {
         return session
     }
 
-    /// A plain terminal next to whatever is open in the tab: ⌘⇧D, and in the Go menu.
+    /// The CLI you are in, once more beside it (⌘D).
+    func duplicateBeside() {
+        guard let tab = selectedTab, !showsLauncher else { return }
+        let profile = (focusedSession ?? tab.sessions.last)?.profile
+        if let profile { addPane(profile, to: tab) }
+    }
+
+    /// Zoom one pane to fill the tab, or back to all of them.
+    func zoomPane() {
+        guard let tab = selectedTab, let session = focusedSession ?? tab.sessions.first, tab.sessions.count > 1 else { return }
+        tab.zoomedID = tab.zoomedID == session.id ? nil : session.id
+        DispatchQueue.main.async { session.focus() }
+    }
+
+    /// A plain terminal next to whatever is open in the tab: ⌘N, and in the menu.
     func addTerminalBeside() {
         guard let tab = selectedTab, !showsLauncher,
               let shell = profiles.first(where: { $0.provider.kind == .terminal && executable(for: $0) != nil }) else { return }

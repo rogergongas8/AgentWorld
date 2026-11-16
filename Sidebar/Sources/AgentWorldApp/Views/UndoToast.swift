@@ -14,8 +14,7 @@ struct UndoToast: View {
                             .buttonStyle(.plain)
                             .font(.mono(12.5, .semibold))
                             .foregroundStyle(Palette.accent)
-                            .keyboardShortcut("z", modifiers: [.command, .option])
-                            .help("Put it back (⌥⌘Z)")
+                            .help("Put it back (\(Keys.undoDiscard.label))")
                     }
                     Button { model.undoOffer = nil } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)) }
                         .buttonStyle(.plain)

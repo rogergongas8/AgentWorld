@@ -224,8 +224,8 @@ enum DebugControl {
                 }
                 let window = NSApp.keyWindow ?? NSApp.windows.first { $0.isVisible && $0.contentView != nil }
                 window?.makeKeyAndOrderFront(nil)
-                // With ⌘ held AppKit reports the unshifted letter, even with ⇧ down.
-                let characters = words[1]
+                // charactersIgnoringModifiers keeps Shift: "T" for ⇧⌘T (a letter pressed with ⇧ down is uppercase).
+                let characters = flags.contains(.shift) ? words[1].uppercased() : words[1]
                 if let down = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
                                                windowNumber: window?.windowNumber ?? 0, context: nil, characters: characters,
                                                charactersIgnoringModifiers: characters, isARepeat: false, keyCode: UInt16(words.count > 2 ? words[2] : "0") ?? 0) {
@@ -251,7 +251,7 @@ enum DebugControl {
                 // state <file>: which tab is selected and which view has the keys.
                 let tabs = model.tabs(in: model.selectedFolder)
                 let line = "selected=\(tabs.firstIndex { $0.id == model.selectedTabID }.map { $0 + 1 } ?? 0)/\(tabs.count) "
-                    + "inspector=\(model.showsInspector) panelFocused=\(model.panel.isFocused) searching=\(model.panel.searching) "
+                    + "inspector=\(model.showsInspector) panelFocused=\(model.panel.isFocused) searching=\(model.panel.searching) query=\(model.panel.query.replacingOccurrences(of: " ", with: "_")) detail=\(model.panel.openDetail ?? "none") editing=\(model.panel.editing) "
                     + "launcher=\(model.showsLauncher) responder=\(String(describing: NSApp.keyWindow?.firstResponder.map { type(of: $0) }))\n"
                 try? line.write(toFile: argument, atomically: true, encoding: .utf8)
             case "palette-close": model.showsPalette = false
@@ -317,8 +317,12 @@ enum DebugControl {
             "down": (125, ""), "up": (126, ""), "right": (124, ""), "left": (123, ""),
             "return": (36, "\r"), "esc": (53, "\u{1b}"), "tab": (48, "\t"),
         ]
-        let (code, characters) = codes[name] ?? (0, name)
-        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+        // "cmd+return": a modifier in front.
+        var key = name
+        var flags: NSEvent.ModifierFlags = []
+        if key.hasPrefix("cmd+") { flags.insert(.command); key = String(key.dropFirst(4)) }
+        let (code, characters) = codes[key] ?? (0, key)
+        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
                                            windowNumber: NSApp.windows.first?.windowNumber ?? 0, context: nil,
                                            characters: characters, charactersIgnoringModifiers: characters,
                                            isARepeat: false, keyCode: code) else { return }

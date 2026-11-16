@@ -206,6 +206,14 @@ extension AppModel {
     /// True when the key was used.
     func route(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option])
+        // ⌘↩ in the panel: change the selected skill or agent (its own file, in your CLI).
+        if modifiers == .command, panel.isFocused, [36, 76].contains(event.keyCode), !(NSApp.keyWindow?.firstResponder is NSText) {
+            let list = panelItems(panel.section)
+            guard list.indices.contains(panel.selection), list[panel.selection].kitItem != nil else { return false }
+            panel.editing = true
+            panel.openDetail = list[panel.selection].id
+            return true
+        }
         guard modifiers.isEmpty else { return false }
         // Typing in a text field (a card's edit box, the palette) is typing.
         if NSApp.keyWindow?.firstResponder is NSText { return false }
@@ -228,9 +236,11 @@ extension AppModel {
              48 where !event.modifierFlags.contains(.shift):         // tab
             panel.cycleSection(1)
         case 123, 48: panel.cycleSection(-1)                         // ← / ⇧tab
-        case 36, 76:                                                 // return
+        case 36, 76:                                                 // return: its card; again, use it
             let list = items()
-            if list.indices.contains(panel.selection) { activate(list[panel.selection], detail: true) }
+            guard list.indices.contains(panel.selection) else { break }
+            let item = list[panel.selection]
+            activate(item, detail: panel.openDetail != item.id)
         case 51 where panel.searching:                               // delete
             if panel.query.isEmpty { panel.searching = false } else { panel.query.removeLast() }
         case 53:                                                     // esc

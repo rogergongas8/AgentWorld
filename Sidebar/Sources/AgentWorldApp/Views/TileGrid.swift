@@ -111,7 +111,7 @@ struct BroadcastBar: View {
         .overlay(alignment: .top) {
             Rectangle().fill(typing ? Palette.accent.opacity(0.8) : .clear).frame(height: 1)
         }
-        .help("Broadcast: the same prompt to every agent in this tab (⇧⌘⏎). Compare how each one does it.")
+        .help("Broadcast: the same prompt to every agent in this tab (\(Keys.broadcast.label)). Compare how each one does it.")
     }
 
     private func send() {
@@ -167,7 +167,7 @@ struct AddPaneMenu: View {
         .fixedSize()
         .foregroundStyle(Palette.muted)
         .disabled(full)
-        .help(full ? "\(AppModel.maxPanes) panes at most" : "Split: open another CLI in this tab, next to these (⌘D)")
+        .help(full ? "\(AppModel.maxPanes) panes at most" : "Split: open another CLI in this tab, next to these (\(Keys.duplicate.label) adds the same one)")
     }
 }
 
@@ -208,7 +208,7 @@ struct TilePane: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Spacer(minLength: 4)
                     PaneButton(symbol: tab.zoomedID == session.id ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                               help: tab.zoomedID == session.id ? "Back to all panes (⇧⌘F)" : "Zoom this pane (⇧⌘F)") {
+                               help: tab.zoomedID == session.id ? "Back to all panes (\(Keys.zoom.label))" : "Zoom this pane (\(Keys.zoom.label))") {
                         tab.zoomedID = tab.zoomedID == session.id ? nil : session.id
                         DispatchQueue.main.async { session.focus() }
                     }

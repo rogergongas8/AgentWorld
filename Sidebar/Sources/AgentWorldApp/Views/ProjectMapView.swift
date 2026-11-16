@@ -773,7 +773,7 @@ struct MiniMap: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { model.openProjectMap() }
-        .help("Where the changes are in the project (ringed) and what agents touch (glowing). Click for the full map (⌘⇧M).")
+        .help("Where the changes are in the project (ringed) and what agents touch (glowing). Click for the full map (\(Keys.map.label)).")
         .onAppear {
             if model.projectMap?.folder != folder { model.buildProjectMap(folder) }
         }

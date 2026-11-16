@@ -112,6 +112,18 @@ using each CLI's own features rather than Claude-only logic.
 - **The context meter says what it is**: "63k was loaded before your first
   message" (the CLI's instructions, skills and tools), measured from the first
   request of the transcript.
+- **Shortcuts, revised**: one registry (`Keys.swift`) feeds the menus, the ⇧⌘H
+  sheet and every tooltip, so they can't disagree. Letters, digits and arrows only
+  (punctuation moves around between layouts: on a Spanish keyboard ⌘⇧[ is not where
+  it looks), the first letter of the action, and each letter used once. ⌘T open a CLI
+  · ⌘N new terminal beside · ⌘D same CLI beside · ⌘O open a folder · ⇧⌘P new project ·
+  ⌘K palette · ⇧⌘B browse the kit · ⌘F find in the panel (again: close) · ⌘E explore the
+  panel · ⇧⌘M map · ⇧⌘R remember (memory) · ⇧⌘C commit · ⇧⌘U undo a discard · ⌥⌘Z zoom a
+  pane · ⇧⌘←/→ tabs · ⌥⌘←/→ panes · ⌥⌘↑/↓ workspaces. All real menu items, not hidden buttons.
+- **The panel by keyboard**: ⌘F, type the idea, ↩ opens the card, ↩ again uses it in the
+  terminal, ⌘↩ edits it, esc backs out.
+- The terminal no longer jumps when the panel opens: no animation on anything that
+  changes its width (23 resizes became 1).
 - **Saved prompts** (Settings › Prompts, ⌘K › Prompts) and **search inside past
   conversations** from ⌘K, with a snippet of what matched.
 

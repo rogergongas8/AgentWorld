@@ -94,7 +94,7 @@ struct TabStrip: View {
                 // As wide as the tabs want, up to the room there is.
                 .frame(maxWidth: tabRoom(in: width), alignment: .leading)
                 .fixedSize(horizontal: true, vertical: false)
-                ChromeButton(symbol: "plus", active: model.showsLauncher, help: "Open another agent or terminal here (⌘T)") {
+                ChromeButton(symbol: "plus", active: model.showsLauncher, help: "Open another agent or terminal here (\(Keys.openCLI.label))") {
                     model.showsLauncher = true
                 }
                 .padding(.leading, 4)
@@ -109,15 +109,15 @@ struct TabStrip: View {
                     AddPaneMenu(tab: tab)
                     Rectangle().fill(Palette.border).frame(width: 1, height: 16).padding(.horizontal, 4)
                 }
-                ChromeButton(symbol: "point.3.connected.trianglepath.dotted", active: model.showsMap, help: "Map of the project: files and how they connect (⌘⇧M)") {
+                ChromeButton(symbol: "point.3.connected.trianglepath.dotted", active: model.showsMap, help: "Map of the project: files and how they connect (\(Keys.map.label))") {
                     if model.showsMap { model.showsMap = false } else { model.openProjectMap() }
                 }
-                ChromeButton(symbol: "brain", active: model.showsNotes, help: "Memory: the notes your agents share (⌘⇧O)") {
+                ChromeButton(symbol: "brain", active: model.showsNotes, help: "Memory: the notes your agents share (\(Keys.memory.label))") {
                     if model.showsNotes { model.showsNotes = false } else { model.openNotes() }
                 }
                 UsageButton()
                 RunningSummary(compact: compact).padding(.trailing, 6)
-                ChromeButton(symbol: "sidebar.right", active: model.showsInspector, help: "Show or hide agents, skills and tips (⌥⌘I)") {
+                ChromeButton(symbol: "sidebar.right", active: model.showsInspector, help: "Show or hide agents, skills and tips (\(Keys.panel.label))") {
                     model.showsInspector.toggle()
                 }
             }

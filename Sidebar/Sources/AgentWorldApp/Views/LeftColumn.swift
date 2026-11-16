@@ -49,8 +49,8 @@ struct WorkspaceList: View {
     var body: some View {
         SectionTitle(title: "Workspaces", trailing: AnyView(
             Menu {
-                Button("Add a Folder…  ⌘O") { model.chooseFolder() }
-                Button("New Project or Clone…  ⌘⇧N") { model.showsNewProject = true }
+                Button("Add a Folder…  \(Keys.addWorkspace.label)") { model.chooseFolder() }
+                Button("New Project or Clone…  \(Keys.newProject.label)") { model.showsNewProject = true }
             } label: {
                 Image(systemName: "plus")
             }

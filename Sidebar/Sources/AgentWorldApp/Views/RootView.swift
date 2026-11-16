@@ -170,13 +170,6 @@ struct Shortcuts: View {
 
     var body: some View {
         ZStack {
-            shortcut("k") { model.showsPalette.toggle(); model.showsKit = false }
-            shortcut("k", [.command, .shift]) { model.showsKit.toggle(); model.showsPalette = false }
-            shortcut("d") {
-                guard let tab = model.selectedTab, !model.showsLauncher else { return }
-                let profile = (model.focusedSession ?? tab.sessions.last)?.profile
-                if let profile { model.addPane(profile, to: tab) }
-            }
             // ⌘1…9: tabs, like a browser. ⌥⌘1…9: panes in this tab.
             ForEach(1..<10) { index in
                 shortcut(KeyEquivalent(Character("\(index)"))) { model.selectTab(number: index) }
@@ -200,7 +193,7 @@ struct SidebarToggle: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        ChromeButton(symbol: "sidebar.left", active: model.showsSidebar, help: "Show or hide workspaces (⌃⌘S)") {
+        ChromeButton(symbol: "sidebar.left", active: model.showsSidebar, help: "Show or hide workspaces (\(Keys.sidebar.label))") {
             // No animation: a changing width resizes every terminal at each frame, and a full-screen CLI redraws each time.
             model.showsSidebar.toggle()
         }

@@ -46,61 +46,59 @@ struct AgentWorldApp: App {
                     model.showsLauncher = true
                     model.panel.isFocused = false
                 }
-                .keyboardShortcut("t")
-                Button("Add Workspace…") { model.chooseFolder() }
-                    .keyboardShortcut("o")
-                Button("New Project…") { model.showsNewProject = true }
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
+                .keyboardShortcut(Keys.openCLI)
+                Button("Add a Terminal Beside") { model.addTerminalBeside() }.keyboardShortcut(Keys.terminalBeside)
+                Button("Add the Same CLI Beside") { model.duplicateBeside() }.keyboardShortcut(Keys.duplicate)
+                Divider()
+                Button("Add Workspace…") { model.chooseFolder() }.keyboardShortcut(Keys.addWorkspace)
+                Button("New Project…") { model.showsNewProject = true }.keyboardShortcut(Keys.newProject)
                 Divider()
                 Button("Close Tab") {
                     if let tab = model.selectedTab { model.requestClose(tab) }
                 }
-                .keyboardShortcut("w")
+                .keyboardShortcut(Keys.closeTab)
             }
             CommandMenu("Go") {
-                Button("Switch Terminal…  ⌃Tab") { model.openSwitcher(holdingControl: false) }
-                Divider()
-                Button("Next Tab") { model.selectTab(offset: 1) }.keyboardShortcut("]", modifiers: [.command, .shift])
-                Button("Previous Tab") { model.selectTab(offset: -1) }.keyboardShortcut("[", modifiers: [.command, .shift])
-                Divider()
-                Button("Next Pane") { model.focusPane(offset: 1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option])
-                Button("Zoom the Pane") {
-                    guard let tab = model.selectedTab, let session = model.focusedSession ?? tab.sessions.first, tab.sessions.count > 1 else { return }
-                    tab.zoomedID = tab.zoomedID == session.id ? nil : session.id
-                    DispatchQueue.main.async { session.focus() }
-                }
-                .keyboardShortcut("f", modifiers: [.command, .shift])
-                Button("Add a Terminal Beside") { model.addTerminalBeside() }.keyboardShortcut("d", modifiers: [.command, .shift])
-                Button("Previous Pane") { model.focusPane(offset: -1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option])
-                Divider()
-                Button("Next Workspace") { model.selectWorkspace(offset: 1) }.keyboardShortcut(.downArrow, modifiers: [.command, .option])
-                Button("Previous Workspace") { model.selectWorkspace(offset: -1) }.keyboardShortcut(.upArrow, modifiers: [.command, .option])
-                Divider()
-                Button("Project Map") { if model.showsMap { model.showsMap = false } else { model.openProjectMap() } }
-                    .keyboardShortcut("m", modifiers: [.command, .shift])
-                Button("Memory") { if model.showsNotes { model.showsNotes = false } else { model.openNotes() } }
-                    .keyboardShortcut("o", modifiers: [.command, .shift])
-                Button("Commit Changes…") { model.showsCommit = true }
-                    .keyboardShortcut("c", modifiers: [.command, .shift])
-                    .disabled(model.changes[model.selectedFolder]?.files.isEmpty != false)
-                Button("Search the Panel") { model.searchPanel() }
-                    .keyboardShortcut("f")
+                Button("Command Palette…") { model.showsPalette.toggle(); model.showsKit = false }.keyboardShortcut(Keys.palette)
+                Button("Kit…") { model.showsKit.toggle(); model.showsPalette = false }.keyboardShortcut(Keys.kit)
+                Button("Search the Panel") { model.searchPanel() }.keyboardShortcut(Keys.find)
                 Button("Browse the Panel") {
                     if model.panel.isFocused { model.leavePanel() } else { model.enterPanel() }
                 }
-                .keyboardShortcut("e")
+                .keyboardShortcut(Keys.explore)
+                Divider()
+                Button("Switch Terminal…  ⌃Tab") { model.openSwitcher(holdingControl: false) }
+                Button("Next Tab") { model.selectTab(offset: 1) }.keyboardShortcut(Keys.nextTab)
+                Button("Previous Tab") { model.selectTab(offset: -1) }.keyboardShortcut(Keys.previousTab)
+                Button("Next Pane") { model.focusPane(offset: 1) }.keyboardShortcut(Keys.nextPane)
+                Button("Previous Pane") { model.focusPane(offset: -1) }.keyboardShortcut(Keys.previousPane)
+                Button("Zoom the Pane") { model.zoomPane() }.keyboardShortcut(Keys.zoom)
+                Button("Next Workspace") { model.selectWorkspace(offset: 1) }.keyboardShortcut(Keys.nextWorkspace)
+                Button("Previous Workspace") { model.selectWorkspace(offset: -1) }.keyboardShortcut(Keys.previousWorkspace)
+                Divider()
+                Button("Project Map") { if model.showsMap { model.showsMap = false } else { model.openProjectMap() } }
+                    .keyboardShortcut(Keys.map)
+                Button("Memory") { if model.showsNotes { model.showsNotes = false } else { model.openNotes() } }
+                    .keyboardShortcut(Keys.memory)
+                Button("Commit Changes…") { model.showsCommit = true }
+                    .keyboardShortcut(Keys.commit)
+                    .disabled(model.changes[model.selectedFolder]?.files.isEmpty != false)
+                Button("Undo the Last Discard") { model.undoLastDiscard() }
+                    .keyboardShortcut(Keys.undoDiscard)
+                    .disabled(model.lastDiscard == nil)
             }
             CommandMenu("View") {
                 Button(model.showsSidebar ? "Hide Workspaces" : "Show Workspaces") {
+                    // No animation: a changing width resizes every terminal at each frame.
                     model.showsSidebar.toggle()
                 }
-                .keyboardShortcut("s", modifiers: [.command, .control])
+                .keyboardShortcut(Keys.sidebar)
                 Button(model.showsInspector ? "Hide Panel" : "Show Panel") { model.showsInspector.toggle() }
-                    .keyboardShortcut("i", modifiers: [.command, .option])
+                    .keyboardShortcut(Keys.panel)
             }
             CommandGroup(replacing: .help) {
                 Button("Keyboard Shortcuts") { model.showsShortcuts.toggle() }
-                    .keyboardShortcut("/")
+                    .keyboardShortcut(Keys.shortcuts)
             }
         }
         Settings {

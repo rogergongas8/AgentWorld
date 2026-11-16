@@ -142,12 +142,12 @@ struct SectionBar: View {
                 }
             }
             HStack(spacing: 2) {
-                ChromeButton(symbol: "magnifyingglass", active: panel.searching, help: "Search agents, skills and tools (⌘F, or / in the panel)") {
+                ChromeButton(symbol: "magnifyingglass", active: panel.searching, help: "Search agents, skills and tools (\(Keys.find.label); again to close)") {
                     if panel.searching { panel.stopSearching() } else { model.searchPanel() }
                 }
                 if panel.section == .changes, model.changes[model.selectedFolder]?.files.isEmpty == false {
                     DiscardMenu(folder: model.selectedFolder)
-                    ChromeButton(symbol: "smallcircle.filled.circle", help: "Commit these changes (⌘⇧C)") { model.showsCommit = true }
+                    ChromeButton(symbol: "smallcircle.filled.circle", help: "Commit these changes (\(Keys.commit.label))") { model.showsCommit = true }
                 }
                 if panel.section == .changes, let session, model.changes[model.selectedFolder]?.files.isEmpty == false {
                     ChromeButton(symbol: "checkmark.seal", help: "Ask \(session.label) to review these changes") {
@@ -489,7 +489,7 @@ struct KeyHintBar: View {
                     HStack(spacing: 10) {
                         hint("⌃Tab", "switch terminal")
                         hint("⌘1-9", "tabs")
-                        hint("⌘/", "all keys")
+                        hint(Keys.shortcuts.label, "all keys")
                     }
                 }
                 .buttonStyle(.plain)
