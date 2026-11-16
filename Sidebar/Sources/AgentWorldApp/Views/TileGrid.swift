@@ -208,7 +208,7 @@ struct TilePane: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Spacer(minLength: 4)
                     PaneButton(symbol: tab.zoomedID == session.id ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                               help: tab.zoomedID == session.id ? "Back to all panes (⇧⌘⏎)" : "Zoom this pane (⇧⌘⏎)") {
+                               help: tab.zoomedID == session.id ? "Back to all panes (⇧⌘F)" : "Zoom this pane (⇧⌘F)") {
                         tab.zoomedID = tab.zoomedID == session.id ? nil : session.id
                         DispatchQueue.main.async { session.focus() }
                     }

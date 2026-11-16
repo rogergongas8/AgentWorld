@@ -109,7 +109,7 @@ struct ShortcutsSheet: View {
         ("Terminals", [("⌘T", "Open a CLI (launcher: arrows + ↩)"), ("⌘⇧[ / ⌘⇧]", "Previous / next tab"),
                        ("⌃Tab", "Switch terminal (hold ⌃, tab, let go)"), ("⌘1…9", "Go to tab 1…9 (hold ⌘ to see them)"),
                        ("⌥⌘← / ⌥⌘→", "Previous / next pane"), ("⌥⌘1…9", "Go to pane 1…9 in the tab"), ("⌘D", "Add a pane beside, the same CLI"), ("⌘⇧D", "Add a plain terminal beside"),
-                       ("⌘⇧Z", "Zoom the pane"), ("⌘W", "Close the tab"), ("⌘⇧C", "Commit the changes")]),
+                       ("⌘⇧F", "Zoom the pane"), ("⌘W", "Close the tab"), ("⌘⇧C", "Commit the changes")]),
         ("Right panel", [("⌘E", "Browse it with the keyboard"), ("↑↓ / j k", "Move"), ("← → / tab", "Crew · Skills · Tools · Tips"),
                          ("1-5", "Jump to a section"), ("/ or ⌘F", "Search"), ("↩", "Open the card"), ("u", "Use it in the terminal"),
                          ("e", "Change it (your CLI edits it)"), ("n", "New agent or skill"), ("esc", "Back to the terminal")]),

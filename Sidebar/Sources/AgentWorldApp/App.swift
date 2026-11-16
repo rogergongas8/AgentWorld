@@ -64,6 +64,13 @@ struct AgentWorldApp: App {
                 Button("Previous Tab") { model.selectTab(offset: -1) }.keyboardShortcut("[", modifiers: [.command, .shift])
                 Divider()
                 Button("Next Pane") { model.focusPane(offset: 1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                Button("Zoom the Pane") {
+                    guard let tab = model.selectedTab, let session = model.focusedSession ?? tab.sessions.first, tab.sessions.count > 1 else { return }
+                    tab.zoomedID = tab.zoomedID == session.id ? nil : session.id
+                    DispatchQueue.main.async { session.focus() }
+                }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                Button("Add a Terminal Beside") { model.addTerminalBeside() }.keyboardShortcut("d", modifiers: [.command, .shift])
                 Button("Previous Pane") { model.focusPane(offset: -1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option])
                 Divider()
                 Button("Next Workspace") { model.selectWorkspace(offset: 1) }.keyboardShortcut(.downArrow, modifiers: [.command, .option])

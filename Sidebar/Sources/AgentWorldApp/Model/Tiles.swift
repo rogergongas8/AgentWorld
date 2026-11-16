@@ -84,6 +84,13 @@ extension AppModel {
         return session
     }
 
+    /// A plain terminal next to whatever is open in the tab: ⌘⇧D, and in the Go menu.
+    func addTerminalBeside() {
+        guard let tab = selectedTab, !showsLauncher,
+              let shell = profiles.first(where: { $0.provider.kind == .terminal && executable(for: $0) != nil }) else { return }
+        addPane(shell, to: tab)
+    }
+
     /// Types the same prompt into every running pane of `tab`: ask Claude,
     /// Codex and Gemini the same thing and compare.
     func broadcast(_ text: String, to tab: TerminalTab, submit: Bool) {

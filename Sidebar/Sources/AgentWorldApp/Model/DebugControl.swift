@@ -166,6 +166,39 @@ enum DebugControl {
             case "press":
                 // press down down return | esc | u… : fed to the key router like real presses.
                 for name in argument.split(separator: " ").map(String.init) { press(name, model: model) }
+            case "menu":
+                // menu <title>: press that menu item, as a click would.
+                func find(_ menu: NSMenu?) -> NSMenuItem? {
+                    for item in menu?.items ?? [] {
+                        if item.title == argument { return item }
+                        if let inner = find(item.submenu) { return inner }
+                    }
+                    return nil
+                }
+                if let item = find(NSApp.mainMenu), let menu = item.menu, let index = menu.items.firstIndex(of: item) { menu.performActionForItem(at: index) }
+            case "profiles":
+                // profiles <file>: each launch profile, its CLI kind and whether it was found.
+                let lines = model.profiles.map { "\($0.name): kind=\($0.provider.kind) exec=\(model.executable(for: $0) ?? "nil")" }
+                try? lines.joined(separator: "\n").write(toFile: argument, atomically: true, encoding: .utf8)
+            case "keychord":
+                // keychord <modifiers> <character> [keyCode]: e.g. `keychord cmd+shift d 2`, a real key press through the app.
+                let words = argument.split(separator: " ").map(String.init)
+                guard words.count >= 2 else { break }
+                var flags: NSEvent.ModifierFlags = []
+                for name in words[0].split(separator: "+") {
+                    switch name { case "cmd": flags.insert(.command); case "shift": flags.insert(.shift); case "opt": flags.insert(.option); case "ctrl": flags.insert(.control); case "caps": flags.insert(.capsLock); default: break }
+                }
+                let window = NSApp.keyWindow ?? NSApp.windows.first { $0.isVisible && $0.contentView != nil }
+                window?.makeKeyAndOrderFront(nil)
+                // With ⌘ held AppKit reports the unshifted letter, even with ⇧ down.
+                let characters = words[1]
+                if let down = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: window?.windowNumber ?? 0, context: nil, characters: characters,
+                                               charactersIgnoringModifiers: characters, isARepeat: false, keyCode: UInt16(words.count > 2 ? words[2] : "0") ?? 0) {
+                    // The menu bar is asked directly, as AppKit does first with a real key press.
+                    let handled = NSApp.mainMenu?.performKeyEquivalent(with: down) ?? false
+                    FileHandle.standardError.write(Data("keychord \(argument): menu handled it = \(handled)\n".utf8))
+                }
             case "cmd":
                 // cmd <key>: a real ⌘-key press sent through the app, as the keyboard would
                 // (menus and SwiftUI shortcuts, then the focused view).
@@ -194,7 +227,8 @@ enum DebugControl {
             case "diff-close": model.openChange = nil
             case "mouse-mode":
                 // mouse-mode <file>: what each open terminal's program asked for: .off, or it wants clicks and drags.
-                let lines = model.allSessions.map { "\($0.label): mouseMode=\($0.terminal.terminal.mouseMode)" }
+                let zoomed = model.selectedTab?.zoomedID != nil
+                let lines = model.allSessions.map { "\($0.label): mouseMode=\($0.terminal.terminal.mouseMode) zoomed=\(zoomed)" }
                 try? lines.joined(separator: "\n").write(toFile: argument, atomically: true, encoding: .utf8)
             case "drag-check":
                 // drag-check <file>: whether a mouse drag in a terminal could move the window.

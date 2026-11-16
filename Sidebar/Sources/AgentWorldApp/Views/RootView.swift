@@ -173,21 +173,10 @@ struct Shortcuts: View {
         ZStack {
             shortcut("k") { model.showsPalette.toggle(); model.showsKit = false }
             shortcut("k", [.command, .shift]) { model.showsKit.toggle(); model.showsPalette = false }
-            shortcut("z", [.command, .shift]) {
-                guard let tab = model.selectedTab, let session = model.focusedSession ?? tab.sessions.first, tab.sessions.count > 1 else { return }
-                tab.zoomedID = tab.zoomedID == session.id ? nil : session.id
-                DispatchQueue.main.async { session.focus() }
-            }
             shortcut("d") {
                 guard let tab = model.selectedTab, !model.showsLauncher else { return }
                 let profile = (model.focusedSession ?? tab.sessions.last)?.profile
                 if let profile { model.addPane(profile, to: tab) }
-            }
-            // A plain terminal beside whatever is open (⌘D opens another of the same).
-            shortcut("d", [.command, .shift]) {
-                guard let tab = model.selectedTab, !model.showsLauncher,
-                      let shell = model.profiles.first(where: { $0.provider.kind == .terminal && model.executable(for: $0) != nil }) else { return }
-                model.addPane(shell, to: tab)
             }
             // ⌘1…9: tabs, like a browser. ⌥⌘1…9: panes in this tab.
             ForEach(1..<10) { index in
