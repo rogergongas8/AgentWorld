@@ -28,7 +28,7 @@ struct AgentWorldApp: App {
                 .onAppear {
                     DebugControl.start(model: model)
                     ControlServer.start(model: model)
-                    NotchIsland.shared.start(model: model)
+                    MenuBarStatus.shared.start(model: model)
                 }
                 .frame(minWidth: 980, minHeight: 620)
                 .preferredColorScheme(.dark)

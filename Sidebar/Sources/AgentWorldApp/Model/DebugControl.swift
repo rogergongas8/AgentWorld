@@ -50,15 +50,11 @@ enum DebugControl {
                 }
             case "map-select": model.mapFocus = argument
             case "island":
-                // island expand | collapse | shot <png> | mouse <dx> <dy>|off (from the notch's top center)
-                if argument == "expand" { NotchIsland.shared.setExpanded(true) }
-                else if argument == "collapse" { NotchIsland.shared.setExpanded(false) }
-                else if argument.hasPrefix("mouse ") {
-                    let numbers = argument.dropFirst(6).split(separator: " ").compactMap { Double($0) }
-                    if numbers.count == 2 { NotchIsland.shared.simulateMouse(dx: numbers[0], dy: numbers[1]) }
-                    else { NotchIsland.shared.stopSimulatingMouse() }
-                }
-                else if argument.hasPrefix("shot ") { NotchIsland.shared.snapshot(to: String(argument.dropFirst(5))) }
+                // island expand | collapse | shot <png>: the menu bar icon's list.
+                if argument == "expand" { MenuBarStatus.shared.setOpen(true) }
+                else if argument == "collapse" { MenuBarStatus.shared.setOpen(false) }
+                else if argument.hasPrefix("icon ") { MenuBarStatus.shared.snapshotIcon(to: String(argument.dropFirst(5))) }
+                else if argument.hasPrefix("shot ") { MenuBarStatus.shared.snapshot(to: String(argument.dropFirst(5))) }
             case "map-close": model.showsMap = false
             case "map-camera": model.mapCamera = argument.split(separator: " ").compactMap { Double($0) }
             case "palette":

@@ -69,8 +69,9 @@ using each CLI's own features rather than Claude-only logic.
   agent changed (edits back to the last commit, new files to the Trash).
 - **History in ⌘K**: past Claude Code and Codex conversations of the project,
   by their first prompt, reopened with the CLI's own resume.
-- **The island grows out of the notch**: one black shape around it with every
-  session's character in its colors; it never blocks the menu bar.
+- **Menu bar icon** (top right, it leaves the notch alone): the character of the
+  agent that needs you most and a count; a click lists every session of every
+  project, and picking one jumps to it.
 - Launcher: the CLIs you don't have are small chips under the ones you do.
 
 ## Next

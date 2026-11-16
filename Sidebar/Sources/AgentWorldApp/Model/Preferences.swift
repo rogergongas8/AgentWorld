@@ -24,7 +24,7 @@ final class Preferences: ObservableObject {
     /// agent's face and its one-line status.
     @Published var showsPanelScene: Bool { didSet { defaults.set(showsPanelScene, forKey: "showsPanelScene") } }
 
-    /// The floating island at the notch: every session's status, one hover away.
+    /// The menu bar icon: every session's status, one click away.
     @Published var showsIsland: Bool { didSet { defaults.set(showsIsland, forKey: "showsIsland") } }
 
     // MARK: Terminal
