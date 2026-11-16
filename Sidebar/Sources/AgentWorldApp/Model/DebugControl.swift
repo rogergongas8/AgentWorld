@@ -192,6 +192,17 @@ enum DebugControl {
                 let files = model.changes[model.selectedFolder]?.files ?? []
                 if let change = files.first(where: { $0.path == argument || argument.isEmpty }) { model.openDiff(change, in: model.selectedFolder) }
             case "diff-close": model.openChange = nil
+            case "mouse-mode":
+                // mouse-mode <file>: what each open terminal's program asked for: .off, or it wants clicks and drags.
+                let lines = model.allSessions.map { "\($0.label): mouseMode=\($0.terminal.terminal.mouseMode)" }
+                try? lines.joined(separator: "\n").write(toFile: argument, atomically: true, encoding: .utf8)
+            case "drag-check":
+                // drag-check <file>: whether a mouse drag in a terminal could move the window.
+                let session = model.selectedTab?.sessions.first
+                let line = "terminal.mouseDownCanMoveWindow=\(session?.terminal.mouseDownCanMoveWindow ?? false) "
+                    + "window.isMovableByWindowBackground=\(session?.terminal.window?.isMovableByWindowBackground ?? false) "
+                    + "window.isOpaque=\(session?.terminal.window?.isOpaque ?? true)\n"
+                try? line.write(toFile: argument, atomically: true, encoding: .utf8)
             case "look":
                 // look <glass 0…1> <clean|mono> [accent]: what the Appearance settings do.
                 let words = argument.split(separator: " ").map(String.init)

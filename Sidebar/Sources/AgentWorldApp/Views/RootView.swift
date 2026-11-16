@@ -183,6 +183,12 @@ struct Shortcuts: View {
                 let profile = (model.focusedSession ?? tab.sessions.last)?.profile
                 if let profile { model.addPane(profile, to: tab) }
             }
+            // A plain terminal beside whatever is open (⌘D opens another of the same).
+            shortcut("d", [.command, .shift]) {
+                guard let tab = model.selectedTab, !model.showsLauncher,
+                      let shell = model.profiles.first(where: { $0.provider.kind == .terminal && model.executable(for: $0) != nil }) else { return }
+                model.addPane(shell, to: tab)
+            }
             // ⌘1…9: tabs, like a browser. ⌥⌘1…9: panes in this tab.
             ForEach(1..<10) { index in
                 shortcut(KeyEquivalent(Character("\(index)"))) { model.selectTab(number: index) }

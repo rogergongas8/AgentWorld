@@ -95,7 +95,7 @@ using each CLI's own features rather than Claude-only logic.
   choice of highlight color (Settings › Appearance), and panels and sheets that
   ease in with a spring.
 - **Undo a discard**: what a discard throws away is kept for a day; a toast
-  ("Discarded 3 files · Undo", ⇧⌘Z) and ⌘K › Undo put it back, except files
+  ("Discarded 3 files · Undo", ⌥⌘Z) and ⌘K › Undo put it back, except files
   edited since (those are left alone and listed).
 - **Worktrees catch up**: a card shows how many commits the project is ahead and
   one click merges them in (backed out on a clash); "done" removes a worktree

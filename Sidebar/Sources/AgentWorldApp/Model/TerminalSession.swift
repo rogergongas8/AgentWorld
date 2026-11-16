@@ -4,6 +4,11 @@ import AppKit
 import Foundation
 import SwiftTerm
 
+/// A terminal a mouse drag can't move the window with: selecting text stays selecting text.
+final class StillTerminalView: LocalProcessTerminalView {
+    override var mouseDownCanMoveWindow: Bool { false }
+}
+
 /// One CLI running in a real terminal inside the app. The terminal view is
 /// created once and kept alive while you switch tabs, like a real terminal.
 @MainActor
@@ -120,7 +125,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
         feed = claudeSessionId.map { SessionFeed(cwd: cwd, projectsRoot: ProjectSlug.defaultProjectsRoot, sessionId: $0) }
         codex = profile.provider.kind == .codex ? CodexSession(cwd: cwd, startedAfter: Date()) : nil
 
-        terminal = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 500))
+        terminal = StillTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 500))
         super.init()
         Self.style(terminal)
         terminal.processDelegate = self
