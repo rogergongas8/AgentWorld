@@ -324,6 +324,13 @@ struct SessionMeta: View {
                     Text("\(Format.tokens(used))/\(Format.tokens(window))").font(.mono(9.5)).foregroundStyle(Palette.muted)
                 }
                 .help("How much of the conversation's memory (context window) is used. Near full, the CLI starts forgetting early details.")
+                // Most of a fresh chat's context is the CLI's own setup, not what you wrote: say so.
+                if let base = store.firstContext, base >= 15_000 {
+                    Text("\(Format.tokens(base)) was loaded before your first message: its instructions, your skills and tools. /context shows the split.")
+                        .font(.mono(9.5)).foregroundStyle(Palette.faint)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help("Claude Code sends its own instructions, every skill's description, the tools of your MCP servers and your memory with every chat. Fewer skills and MCP servers enabled for a project means a lighter start.")
+                }
             }
         } else {
             // Nothing to say before the first prompt: the line keeps its height, not a hint to read.

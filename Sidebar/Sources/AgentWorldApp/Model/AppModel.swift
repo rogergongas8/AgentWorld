@@ -83,6 +83,8 @@ final class AppModel: ObservableObject {
     /// Workspace → the worktrees its isolated agents work in.
     @Published var worktrees: [String: [WorktreeState]] = [:]
     var worktreesInFlight: Set<String> = []
+    /// Worktrees whose agent was just closed.
+    var releasedWorktrees: Set<String> = []
     /// Workspace → conversations its CLIs keep on disk, for ⌘K's History.
     @Published var history: [String: [PastSession]] = [:]
     var historyReadAt: [String: Date] = [:]
@@ -360,6 +362,8 @@ final class AppModel: ObservableObject {
     }
 
     func close(_ tab: TerminalTab) {
+        let closing = tab.sessions
+        defer { release(worktreesOf: closing, folder: tab.folder) }
         for session in tab.sessions { session.terminate() }
         let index = tabs.firstIndex { $0.id == tab.id }
         tabs.removeAll { $0.id == tab.id }
@@ -383,6 +387,7 @@ final class AppModel: ObservableObject {
             tab.sessions.removeAll { $0.id == session.id }
             tab.gridColumns = nil
             objectWillChange.send()
+            release(worktreesOf: [session], folder: tab.folder)
         }
     }
 }

@@ -12,7 +12,10 @@ struct AgentWorldApp: App {
         }
         // Launched as a bare executable (or from the bundle): be a regular app
         // with a Dock icon and a key window.
-        NSApplication.shared.setActivationPolicy(.regular)
+        // A scripted test run (AGENTWORLD_DEBUG_QUIET) has no Dock icon and keeps its window off
+        // screen, so checking a change never puts a second AgentWorld in front of you.
+        let quiet = ProcessInfo.processInfo.environment["AGENTWORLD_DEBUG_QUIET"] != nil
+        NSApplication.shared.setActivationPolicy(quiet ? .accessory : .regular)
         let arguments = CommandLine.arguments
         let folder = arguments.firstIndex(of: "--cwd").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
             // `--cwd ..` or a relative path: the workspace is the real folder, named after it.

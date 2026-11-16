@@ -18,6 +18,14 @@ enum DebugControl {
     static func start(model: AppModel) {
         guard let path = ProcessInfo.processInfo.environment["AGENTWORLD_DEBUG_CONTROL"] else { return }
         FileManager.default.createFile(atPath: path, contents: Data())
+        if ProcessInfo.processInfo.environment["AGENTWORLD_DEBUG_QUIET"] != nil {
+            // Windows far off screen: they still draw, so snapshots work, and nobody sees them.
+            Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { _ in
+                for window in NSApp.windows where window.isVisible && window.frame.origin.x > -4000 {
+                    window.setFrameOrigin(NSPoint(x: -9000, y: 200))
+                }
+            }
+        }
         Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in
             Task { @MainActor in poll(path: path, model: model) }
         }
@@ -131,7 +139,11 @@ enum DebugControl {
                     model.allSessions[index].forcedActivity = (status, words.count > 2 ? words[2] : nil)
                     model.allSessions[index].refresh(now: Date())
                 }
-            case "activate": NSApp.activate(ignoringOtherApps: true); NSApp.windows.first?.makeKeyAndOrderFront(nil)
+            case "activate":
+                if ProcessInfo.processInfo.environment["AGENTWORLD_DEBUG_QUIET"] == nil {
+                    NSApp.activate(ignoringOtherApps: true)
+                    NSApp.windows.first?.makeKeyAndOrderFront(nil)
+                }
             case "launcher": model.showsLauncher = true
             case "inspector": model.showsInspector = argument != "off"
             case "folder": model.select(folder: argument)

@@ -19,6 +19,9 @@ public final class SessionStore {
     public private(set) var skillUsage: [String: CapabilityUsage] = [:]
     public private(set) var log: [LogEntry] = []
     public private(set) var lastUsage: TokenUsage?
+    /// What the very first request already carried (the CLI's instructions, skills, tools and
+    /// memory), before you had said anything: the floor of the context meter.
+    public private(set) var firstContext: Int?
     public private(set) var outputTokens = 0
     public private(set) var startedAt: Date?
     public private(set) var lastEventAt: Date?
@@ -114,6 +117,7 @@ public final class SessionStore {
 
         case .usage(let messageId, let usage):
             lastUsage = usage
+            if firstContext == nil, usage.context > 0 { firstContext = usage.context }
             if let messageId {
                 if countedMessageIds.insert(messageId).inserted { outputTokens += usage.output }
             } else {

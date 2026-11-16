@@ -6,6 +6,8 @@ import Foundation
 struct WorktreeState: Equatable, Identifiable {
     let worktree: GitWorktree
     var summary: WorktreeSummary
+    /// When its folder was made.
+    var created = Date.distantPast
     var id: String { worktree.path }
 }
 
@@ -45,12 +47,38 @@ extension AppModel {
         guard !worktreesInFlight.contains(folder) else { return }
         worktreesInFlight.insert(folder)
         Task.detached(priority: .utility) {
-            let states = GitWorktrees.list(root: folder).map { WorktreeState(worktree: $0, summary: GitWorktrees.summary($0, root: folder)) }
+            let states = GitWorktrees.list(root: folder).map { worktree in
+                WorktreeState(worktree: worktree, summary: GitWorktrees.summary(worktree, root: folder),
+                              created: (try? FileManager.default.attributesOfItem(atPath: worktree.path)[.creationDate] as? Date) ?? .distantPast)
+            }
             await MainActor.run {
                 self.worktreesInFlight.remove(folder)
-                if (self.worktrees[folder] ?? []) != states { self.worktrees[folder] = states.isEmpty ? nil : states }
+                // A copy with nothing in it isn't work: once nobody is in it, it goes (not one made a
+                // moment ago, which may be about to get its agent, unless its agent just closed).
+                let gone = states.filter { state in
+                    state.summary.isEmpty && self.sessions(in: state.worktree).isEmpty
+                        && (self.releasedWorktrees.contains(state.worktree.path) || Date().timeIntervalSince(state.created) > 120)
+                }
+                let kept = states.filter { state in !gone.contains { $0.id == state.id } }
+                if (self.worktrees[folder] ?? []) != kept { self.worktrees[folder] = kept.isEmpty ? nil : kept }
+                guard !gone.isEmpty else { return }
+                Task.detached(priority: .utility) {
+                    for state in gone { _ = GitWorktrees.remove(state.worktree, root: folder) }
+                    await MainActor.run {
+                        for state in gone { self.releasedWorktrees.remove(state.worktree.path) }
+                        self.refreshWorktrees(folder)
+                    }
+                }
             }
         }
+    }
+
+    /// Its agents are closed: if that left the worktree empty, it is cleaned up right away.
+    func release(worktreesOf sessions: [TerminalSession], folder: String) {
+        let paths = sessions.compactMap { $0.worktree?.path }
+        guard !paths.isEmpty else { return }
+        releasedWorktrees.formUnion(paths)
+        refreshWorktrees(folder)
     }
 
     /// Brings a worktree's work into the project as uncommitted changes.

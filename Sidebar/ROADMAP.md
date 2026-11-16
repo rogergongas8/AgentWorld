@@ -106,6 +106,12 @@ using each CLI's own features rather than Claude-only logic.
   test files reach a file; the Changes panel shows, per file, "hub, used by 44 ·
   1 tests reach it". The map itself opens flat (2D, a plane layout where
   clusters sit side by side) with a 3D switch.
+- **No clutter from closed chats**: an isolated agent's worktree that is empty
+  (no commits, no changes) goes when its chat closes, or when found old and
+  unused; ones with work stay, listed after the active ones, four at a time.
+- **The context meter says what it is**: "63k was loaded before your first
+  message" (the CLI's instructions, skills and tools), measured from the first
+  request of the transcript.
 - **Saved prompts** (Settings › Prompts, ⌘K › Prompts) and **search inside past
   conversations** from ⌘K, with a snippet of what matched.
 

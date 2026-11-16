@@ -22,6 +22,10 @@ the top of `Sidebar/Sources/AgentWorldApp/Model/DebugControl.swift`.
    sleep 5; pgrep -n AgentWorldApp > $S/pid
    ```
 
+   Add `AGENTWORLD_DEBUG_QUIET=1` to the environment: the copy runs without a Dock icon
+   and keeps its window off screen (snapshots still work), so checking a change never
+   puts a second AgentWorld in front of the user. `activate` does nothing in that mode.
+
 3. Send commands one at a time, a second or two apart, and wait for files:
 
    ```sh

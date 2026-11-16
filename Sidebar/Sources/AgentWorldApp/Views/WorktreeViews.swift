@@ -200,15 +200,34 @@ struct PullRequestCard: View {
 struct WorktreeList: View {
     @EnvironmentObject private var model: AppModel
     let folder: String
+    @State private var showsAll = false
+
+    private static let visible = 4
 
     var body: some View {
-        let states = model.worktrees[folder] ?? []
+        // The ones with an agent in them first, then the ones with work; closed ones last.
+        let states = (model.worktrees[folder] ?? []).sorted { a, b in
+            let (x, y) = (rank(a), rank(b))
+            return x != y ? x < y : a.worktree.name < b.worktree.name
+        }
         if !states.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 SectionTitle(title: "Working apart · \(states.count)", color: Palette.faint)
-                ForEach(states) { state in WorktreeCard(state: state, folder: folder) }
+                ForEach(showsAll ? states : Array(states.prefix(Self.visible))) { state in WorktreeCard(state: state, folder: folder) }
+                if states.count > Self.visible {
+                    Button { showsAll.toggle() } label: {
+                        Text(showsAll ? "Show fewer" : "Show \(states.count - Self.visible) more")
+                            .font(.mono(10.5)).foregroundStyle(Palette.muted)
+                            .frame(maxWidth: .infinity, minHeight: 22)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
+    }
+
+    private func rank(_ state: WorktreeState) -> Int {
+        !model.sessions(in: state.worktree).isEmpty ? 0 : state.summary.isEmpty ? 2 : 1
     }
 }
 
