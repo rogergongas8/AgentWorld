@@ -26,7 +26,7 @@ struct RootView: View {
             if model.showsSidebar {
                 LeftColumn()
                     .modifier(FolderDrop())
-                    .frame(width: 250)
+                    .frame(width: 244)
                     .background(Palette.panel)
                     .background { if Palette.glass > 0 { BlurBehindWindow(material: .sidebar) } }
 
@@ -159,7 +159,7 @@ struct WindowGlass: NSViewRepresentable {
         DispatchQueue.main.async {
             guard let window = view.window else { return }
             window.isOpaque = glass == 0
-            window.backgroundColor = glass == 0 ? NSColor(rgb: RGB(hex: 0x0D1014)) : .clear
+            window.backgroundColor = glass == 0 ? NSColor(rgb: RGB(hex: 0x0B0C10)) : .clear
         }
     }
 }
@@ -211,14 +211,15 @@ struct ChromeButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13))
-                .foregroundStyle(active || hovering ? Palette.cream : Palette.muted)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(active ? Palette.cream : hovering ? Palette.cream : Palette.muted)
                 .frame(width: 28, height: 26)
-                .background(RoundedRectangle(cornerRadius: 6).fill(hovering ? Palette.hover : .clear))
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(active ? Palette.selected : hovering ? Palette.hover : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
         .help(help)
     }
 }
@@ -246,20 +247,38 @@ struct RunningSummary: View {
         let sessions = model.allSessions
         let busy = sessions.filter { $0.status.tone == .busy }.count
         let waiting = sessions.filter { $0.status.tone == .needsYou }.count
-        HStack(spacing: 10) {
-            if busy > 0 { Label(compact ? "\(busy)" : "\(busy) working", systemImage: "circle.fill").foregroundStyle(Palette.live) }
-            if waiting > 0 { Label(compact ? "\(waiting)" : "\(waiting) need you", systemImage: "circle.lefthalf.filled").foregroundStyle(Palette.warning) }
+        HStack(spacing: 8) {
+            if busy > 0 {
+                HStack(spacing: 5) {
+                    Circle().fill(Palette.live).frame(width: 6, height: 6)
+                    Text(compact ? "\(busy)" : "\(busy) working")
+                }
+                .foregroundStyle(Palette.live)
+                .padding(.horizontal, 8)
+                .frame(height: 22)
+                .background(Capsule().fill(Palette.live.opacity(0.12)))
+            }
+            if waiting > 0 {
+                HStack(spacing: 5) {
+                    Circle().fill(Palette.warning).frame(width: 6, height: 6)
+                    Text(compact ? "\(waiting)" : "\(waiting) need you")
+                }
+                .foregroundStyle(Palette.warning)
+                .padding(.horizontal, 8)
+                .frame(height: 22)
+                .background(Capsule().fill(Palette.warning.opacity(0.14)))
+            }
             if busy == 0, waiting == 0 {
-                Text(sessions.isEmpty ? (compact ? "idle" : "nothing running") : "\(sessions.count) open").foregroundStyle(Palette.faint)
+                Text(sessions.isEmpty ? (compact ? "idle" : "idle") : "\(sessions.count) open")
+                    .foregroundStyle(Palette.faint)
             }
         }
-        .labelStyle(.titleAndIcon)
-        .font(.mono(11))
-        .imageScale(.small)
+        .font(.mono(11, .medium))
+        .monospacedDigit()
         .lineLimit(1)
         // A fixed slot: "1 open" → "1 working" → "1 need you" would otherwise
         // shove every title-bar control beside it each time a status changes.
-        .frame(width: compact ? 64 : 180, alignment: .trailing)
+        .frame(width: compact ? 64 : 160, alignment: .trailing)
         .help("\(busy) working · \(waiting) waiting for you · \(sessions.count) open")
     }
 }

@@ -78,6 +78,7 @@ struct BroadcastBar: View {
 
     var body: some View {
         let running = tab.sessions.filter { $0.health == .running }
+        let canSend = !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !running.isEmpty
         HStack(spacing: 10) {
             HStack(spacing: -3) {
                 ForEach(running.prefix(AppModel.maxPanes)) { session in
@@ -85,32 +86,39 @@ struct BroadcastBar: View {
                         .frame(width: 20, height: 12)
                 }
             }
-            TextField("Ask all \(running.count) at once…", text: $message, axis: .vertical)
+            .padding(.leading, 2)
+            TextField("Broadcast one prompt to all \(running.count) agents…", text: $message, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.mono(12))
                 .foregroundStyle(Palette.cream)
                 .lineLimit(1...4)
                 .focused($typing)
                 .onSubmit(send)
-            Toggle(isOn: $submit) { Text("send ⏎").font(.mono(10)) }
+            Toggle(isOn: $submit) { Text("send ⏎").font(.mono(10.5)) }
                 .toggleStyle(.checkbox)
                 .foregroundStyle(Palette.muted)
                 .help("On: each pane gets the prompt and runs it. Off: it's only typed, so you can tweak it pane by pane.")
             Button(action: send) {
-                Label("All \(running.count)", systemImage: "dot.radiowaves.left.and.right").font(.mono(11, .semibold))
+                HStack(spacing: 5) {
+                    Image(systemName: "paperplane.fill").font(.system(size: 10))
+                    Text("Send to \(running.count)").font(.mono(11, .semibold))
+                }
+                .foregroundStyle(canSend ? Palette.background : Palette.muted)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(canSend ? Palette.accent : Palette.hover))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Palette.accent)
-            .controlSize(.small)
+            .buttonStyle(.plain)
             .keyboardShortcut(.return, modifiers: [.command, .shift])
-            .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || running.isEmpty)
+            .disabled(!canSend)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.background))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(typing ? Palette.accent.opacity(0.65) : Palette.border, lineWidth: 1))
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(Palette.panel)
-        .overlay(alignment: .top) {
-            Rectangle().fill(typing ? Palette.accent.opacity(0.8) : .clear).frame(height: 1)
-        }
         .help("Broadcast: the same prompt to every agent in this tab (\(Keys.broadcast.label)). Compare how each one does it.")
     }
 
@@ -216,10 +224,13 @@ struct TilePane: View {
                     PaneButton(symbol: "xmark", help: "Close this pane: ends its session") { model.requestClose(session) }
                 }
                 .padding(.horizontal, 10)
-                .frame(height: 26)
+                .frame(height: 30)
                 .background(focused ? Palette.raised : Palette.panel)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Palette.border).frame(height: 1)
+                }
                 .overlay(alignment: .top) {
-                    Rectangle().fill(focused ? accent : .clear).frame(height: 2)
+                    Rectangle().fill(focused ? accent.opacity(0.85) : .clear).frame(height: 1.5)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { session.focus() }

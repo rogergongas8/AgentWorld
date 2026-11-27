@@ -23,7 +23,7 @@ struct CodeArea: View {
                 if model.showsInspector {
                     Rectangle().fill(Palette.border).frame(width: 1)
                     InspectorView(panel: model.panel, session: model.panelSession, folder: model.selectedFolder)
-                        .frame(width: 340)
+                        .frame(width: 368)
                         .background(Palette.panel)
                         .background { if Palette.glass > 0 { BlurBehindWindow(material: .sidebar) } }
                 }
@@ -62,9 +62,9 @@ struct TabStrip: View {
 
     private func strip(width: CGFloat) -> some View {
         let compact = width < 860
-        return HStack(alignment: .bottom, spacing: 0) {
+        return HStack(alignment: .center, spacing: 0) {
             if !model.showsSidebar {
-                HStack(alignment: .bottom, spacing: 0) {
+                HStack(alignment: .center, spacing: 0) {
                 // Room for the traffic lights, then the way back to the workspaces.
                 Spacer().frame(width: fullScreen ? 8 : 74)
                 SidebarToggle().frame(height: TabChip.height)
@@ -98,16 +98,15 @@ struct TabStrip: View {
                     model.showsLauncher = true
                 }
                 .padding(.leading, 4)
-                .padding(.bottom, 4)
                 .fixedSize()
                 .measuredFixedWidth()
             }
             WindowDragArea().frame(minWidth: 20, maxWidth: .infinity, maxHeight: .infinity)
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 if let tab = model.selectedTab, !model.showsLauncher, tab.folder == model.selectedFolder {
                     if tab.sessions.count > 1 { LayoutPicker(tab: tab) }
                     AddPaneMenu(tab: tab)
-                    Rectangle().fill(Palette.border).frame(width: 1, height: 16).padding(.horizontal, 4)
+                    Rectangle().fill(Palette.border).frame(width: 1, height: 15).padding(.horizontal, 3)
                 }
                 ChromeButton(symbol: "point.3.connected.trianglepath.dotted", active: model.showsMap, help: "Map of the project: files and how they connect (\(Keys.map.label))") {
                     if model.showsMap { model.showsMap = false } else { model.openProjectMap() }
@@ -116,7 +115,7 @@ struct TabStrip: View {
                     if model.showsNotes { model.showsNotes = false } else { model.openNotes() }
                 }
                 UsageButton()
-                RunningSummary(compact: compact).padding(.trailing, 6)
+                RunningSummary(compact: compact).padding(.trailing, 4)
                 ChromeButton(symbol: "sidebar.right", active: model.showsInspector, help: "Show or hide agents, skills and tips (\(Keys.panel.label))") {
                     model.showsInspector.toggle()
                 }
@@ -125,17 +124,14 @@ struct TabStrip: View {
             .measuredFixedWidth()
             .layoutPriority(1)
             .frame(height: TabChip.height)
-            .padding(.bottom, 1)
         }
         .padding(.leading, model.showsSidebar ? 10 : 0)
         .padding(.trailing, 10)
-        .frame(height: 44, alignment: .bottom)
+        .frame(height: 44, alignment: .center)
         .background(alignment: .bottom) {
-            // The line the selected tab breaks through.
             Rectangle().fill(Palette.border).frame(height: 1)
         }
-        .background(Palette.panel.opacity(0.55))
-        .background(Palette.background)
+        .background(Palette.panel)
         // A drag let go outside the tabs still ends.
         .onDrop(of: [.text], isTargeted: nil) { _ in
             dragging = nil
@@ -176,7 +172,7 @@ extension TabStrip {
 
 /// One tab. Its width stays put so tabs don't jump as statuses change.
 struct TabChip: View {
-    static let height: CGFloat = 34
+    static let height: CGFloat = 30
     @EnvironmentObject private var model: AppModel
     @ObservedObject var tab: TerminalTab
     @Binding var dragging: UUID?
@@ -205,7 +201,7 @@ struct TabChip: View {
                     .onChange(of: nameFocused) { focused in if !focused { finishRenaming() } }
             } else {
                 Text(tab.title)
-                    .font(.mono(11.5, selected ? .semibold : .regular))
+                    .font(.mono(11.5, selected ? .semibold : .medium))
                     .foregroundStyle(selected ? Palette.cream : hovering ? Palette.text : Palette.muted)
                     .lineLimit(1)
             }
@@ -220,30 +216,31 @@ struct TabChip: View {
                     .font(.system(size: 8.5, weight: .bold))
                     .foregroundStyle(hoveringClose ? Palette.cream : selected || hovering ? Palette.muted : Palette.faint)
                     .frame(width: 18, height: 18)
-                    .background(RoundedRectangle(cornerRadius: 4).fill(hoveringClose ? Palette.hover : .clear))
+                    .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(hoveringClose ? Palette.hover : .clear))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .onHover { hoveringClose = $0 }
             .help("Close (⌘W): ends this session")
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 7)
-        .frame(minWidth: 150, maxWidth: 230, minHeight: Self.height, maxHeight: Self.height)
+        .padding(.leading, 11)
+        .padding(.trailing, 6)
+        .frame(minWidth: 146, maxWidth: 226, minHeight: Self.height, maxHeight: Self.height)
         .fixedSize(horizontal: true, vertical: false)
         .background(
-            TabShape(radius: 8)
-                .fill(selected ? Palette.panel : hovering ? Palette.raised : .clear)
-                // Covers the strip's bottom line so the tab opens onto its content.
-                .padding(.bottom, selected ? -1 : 0)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(selected ? Palette.raised : hovering ? Palette.hover.opacity(0.6) : .clear)
         )
         .overlay(
-            TabShape(radius: 8, open: true)
-                .stroke(selected ? Palette.border : .clear, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(selected ? Palette.borderStrong : .clear, lineWidth: 1)
         )
-        .overlay(alignment: .top) {
-            if selected { Rectangle().fill(accent).frame(height: 2).padding(.horizontal, 8) }
+        .overlay(alignment: .bottom) {
+            if selected {
+                Capsule().fill(accent).frame(width: 24, height: 2).padding(.bottom, 1)
+            }
         }
+        .animation(.easeOut(duration: 0.14), value: hovering)
         .overlay(alignment: .topTrailing) {
             // Holding ⌘: which number jumps here.
             if model.showsKeyBadges, let number = model.tabs(in: model.selectedFolder).firstIndex(where: { $0.id == tab.id }).map({ $0 + 1 }), number <= 9 {

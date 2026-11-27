@@ -40,12 +40,28 @@ struct PanelStage: View {
                 caption(now: now)
             }
         }
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Palette.raised))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(accent.opacity(0.25)))
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.raised))
+        .overlay {
+            if let tone = session?.status.tone, tone == .busy || tone == .needsYou {
+                RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(tone.color.opacity(0.35), lineWidth: 1)
+            } else {
+                RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Palette.cardRim, lineWidth: 1)
+            }
+        }
     }
 
     private var accent: Color { Palette.accent }
+
+    private var headlineColor: Color {
+        guard let tone = session?.status.tone else { return Palette.cream }
+        switch tone {
+        case .busy: return Palette.live
+        case .needsYou: return Palette.warning
+        case .ended: return Palette.error
+        case .idle: return Palette.cream
+        }
+    }
 
     // MARK: - Scene
 
@@ -194,30 +210,42 @@ struct PanelStage: View {
                 }
                 StatusDot(tone: session?.status.tone ?? .idle)
                 Text(headline(now: now))
-                    .font(.mono(13.5, .semibold))
-                    .foregroundStyle(accent)
+                    .font(.mono(13, .semibold))
+                    .foregroundStyle(headlineColor)
                 Spacer(minLength: 0)
-                Text(session?.label ?? "").font(.mono(10)).foregroundStyle(Palette.faint)
+                if let label = session?.label, !label.isEmpty {
+                    Text(label)
+                        .font(.code(9.5, .medium))
+                        .foregroundStyle(Palette.muted)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.white.opacity(0.05)))
+                }
                 Button {
                     preferences.showsPanelScene.toggle()
                 } label: {
                     Image(systemName: preferences.showsPanelScene ? "chevron.up" : "chevron.down")
                         .font(.system(size: 9, weight: .bold))
+                        .frame(width: 20, height: 20)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.04)))
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Palette.faint)
+                .foregroundStyle(Palette.muted)
                 .help(preferences.showsPanelScene ? "Fold the pixel scene away" : "Show the pixel scene")
             }
             .lineLimit(1)
-            .frame(height: 18)
+            .frame(height: 20)
             Text(detail(now: now))
-                .font(.mono(10.5))
+                .font(.mono(11))
                 .foregroundStyle(Palette.muted)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .frame(height: 14, alignment: .leading)
-            SessionMeta(store: session?.store, isAgent: session?.provider.isAgent ?? true, now: now)
-                .frame(height: 30)
+                .frame(height: 15, alignment: .leading)
+            if session?.store != nil {
+                SessionMeta(store: session?.store, isAgent: session?.provider.isAgent ?? true, now: now)
+                    .frame(height: 30)
+                    .padding(.top, 2)
+            }
         }
     }
 

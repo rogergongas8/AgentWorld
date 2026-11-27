@@ -104,7 +104,7 @@ struct SectionBar: View {
     let provider: Provider
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             // The tabs scroll sideways when the panel is narrow, so the search and
             // "+" buttons beside them are never pushed out of view (and "Crew" is
             // never clipped at the edge). The selected tab is kept in view.
@@ -116,20 +116,22 @@ struct SectionBar: View {
                             Button {
                                 panel.section = section
                             } label: {
-                                HStack(spacing: 4) {
+                                HStack(spacing: 2.5) {
                                     Text(section.title)
                                     // Counts on the tab you're in, or on all of them while
                                     // searching, where they say where the matches are.
                                     if selected || !panel.query.isEmpty, let count = count(section) {
-                                        Text("\(count)").font(.mono(9.5)).foregroundStyle(count == 0 && !panel.query.isEmpty ? Palette.faint.opacity(0.5) : Palette.faint)
+                                        Text("\(count)")
+                                            .font(.code(8.5, .medium))
+                                            .foregroundStyle(count == 0 && !panel.query.isEmpty ? Palette.faint.opacity(0.5) : Palette.muted)
                                     }
                                 }
-                                .font(.mono(11, selected ? .semibold : .regular))
+                                .font(.mono(10.5, selected ? .semibold : .medium))
                                 .foregroundStyle(selected ? Palette.cream : Palette.muted)
                                 .fixedSize()
                                 .padding(.horizontal, 5)
-                                .padding(.vertical, 5)
-                                .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Palette.selected : .clear))
+                                .padding(.vertical, 4.5)
+                                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(selected ? Palette.selected : .clear))
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -139,7 +141,7 @@ struct SectionBar: View {
                     }
                 }
                 // The right edge fades, so a tab cut by it reads as "more this way".
-                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.95),
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.96),
                                              .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
                 .onChange(of: panel.section) { section in
                     withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(section.rawValue) }
@@ -256,7 +258,15 @@ struct PanelRow: View {
                 HStack(spacing: 6) {
                     Text(title).font(.mono(12, .semibold)).foregroundStyle(titleColor).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(badge).font(.mono(9.5)).foregroundStyle(Palette.faint).lineLimit(1)
+                    if !badge.isEmpty {
+                        Text(badge)
+                            .font(.code(9, .medium))
+                            .foregroundStyle(Palette.muted)
+                            .lineLimit(1)
+                            .padding(.horizontal, 5.5)
+                            .padding(.vertical, 1.5)
+                            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white.opacity(0.05)))
+                    }
                 }
                 Text(subtitle).font(.mono(10.5)).foregroundStyle(Palette.muted).lineLimit(1)
                     // A file's folder is cut from the front: the last folders say the most.
@@ -267,11 +277,12 @@ struct PanelRow: View {
             }
         }
         .padding(.horizontal, 8)
-        .frame(height: extra == nil ? 44 : 56)
-        .background(RoundedRectangle(cornerRadius: 7).fill(selected && panel.isFocused ? Palette.selected : hovering ? Palette.hover : .clear))
-        
+        .frame(height: extra == nil ? 46 : 58)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected && panel.isFocused ? Palette.selected : hovering ? Palette.hover : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(selected && panel.isFocused ? Palette.borderStrong : .clear, lineWidth: 1))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
         // Double click uses it, right there in the terminal you're in; one click shows its card.
         .onTapGesture(count: 2) {
             panel.selection = index
@@ -313,23 +324,55 @@ struct PanelRow: View {
         switch item {
         case .agent(let agent):
             let working = session?.store?.runningSubagents.contains { $0.type == agent.name || $0.type.hasSuffix(":" + agent.name) } ?? false
-            FaceView(figure: .crew(CharacterLook(name: agent.name)), scale: 3, waving: hovering || panel.openDetail == item.id,
+            FaceView(figure: .crew(CharacterLook(name: agent.name)), scale: 2.5, waving: hovering || panel.openDetail == item.id,
                      busy: working, seed: agent.name.count)
-                .frame(width: 30, height: 18)
+                .frame(width: 32, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.background))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Palette.border, lineWidth: 1))
         case .skill(let skill):
-            RoundedRectangle(cornerRadius: 2).fill(Color(rgb: Icon.color(for: skill.name))).frame(width: 6, height: 26)
+            let tint = Color(rgb: Icon.color(for: skill.name))
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Palette.background)
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Palette.border, lineWidth: 1))
+                Image(systemName: "book.closed.fill")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(tint.opacity(0.9))
+            }
+            .frame(width: 28, height: 28)
         case .server:
-            Image(systemName: "powerplug.fill").foregroundStyle(Palette.mcp)
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.mcp.opacity(0.12))
+                Image(systemName: "powerplug.fill").font(.system(size: 11)).foregroundStyle(Palette.mcp)
+            }
+            .frame(width: 28, height: 28)
         case .plugin:
-            Image(systemName: "puzzlepiece.extension.fill").foregroundStyle(Palette.agent)
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.accent.opacity(0.12))
+                Image(systemName: "puzzlepiece.extension.fill").font(.system(size: 11)).foregroundStyle(Palette.accent)
+            }
+            .frame(width: 28, height: 28)
         case .command:
-            Text("/").font(.mono(16, .bold)).foregroundStyle(Palette.warning)
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.warning.opacity(0.12))
+                Text("/").font(.code(13, .bold)).foregroundStyle(Palette.warning)
+            }
+            .frame(width: 28, height: 28)
         case .change(let change):
             ChangeBadge(kind: change.kind)
         case .note(let note):
-            Image(systemName: note.isGlobal ? "globe" : "note.text").foregroundStyle(note.isGlobal ? Palette.skill : Palette.agent)
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.background)
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Palette.border, lineWidth: 1))
+                Image(systemName: note.isGlobal ? "globe" : "note.text").font(.system(size: 11)).foregroundStyle(note.isGlobal ? Palette.accent : Palette.muted)
+            }
+            .frame(width: 28, height: 28)
         case .tip:
-            Image(systemName: "sparkles").foregroundStyle(Palette.warning)
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.warning.opacity(0.12))
+                Image(systemName: "sparkles").font(.system(size: 11)).foregroundStyle(Palette.warning)
+            }
+            .frame(width: 28, height: 28)
         }
     }
 
@@ -352,13 +395,8 @@ struct PanelRow: View {
 
     private var titleColor: Color {
         switch item {
-        case .agent(let agent): Color(rgb: CharacterLook(name: agent.name).readableColor)
-        case .skill: Palette.cream
-        case .server: Palette.mcp
-        case .plugin: Palette.agent
-        case .command, .tip: Palette.warning
         case .change(let change): change.kind == .deleted ? Palette.muted : Palette.cream
-        case .note: Palette.cream
+        default: Palette.cream
         }
     }
 
@@ -416,8 +454,7 @@ struct PanelRow: View {
     }
 
     private var extraColor: Color {
-        if case .agent = item { return Palette.skill }
-        if case .change = item { return Palette.agent }
+        if case .change = item { return Palette.accent.opacity(0.9) }
         return Palette.faint
     }
 
@@ -510,14 +547,7 @@ struct KeyHintBar: View {
 
     private func hint(_ key: String, _ label: String) -> some View {
         HStack(spacing: 4) {
-            Text(key)
-                .fixedSize()
-                .font(.mono(9.5, .semibold))
-                .foregroundStyle(Palette.cream)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 1)
-                .background(RoundedRectangle(cornerRadius: 3).fill(Palette.raised))
-                .overlay(RoundedRectangle(cornerRadius: 3).stroke(Palette.border))
+            Keycap(text: key)
             Text(label).font(.mono(9.5)).foregroundStyle(Palette.muted).fixedSize()
         }
     }

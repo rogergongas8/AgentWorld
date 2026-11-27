@@ -36,9 +36,9 @@ struct KitBrowser: View {
         }
         .frame(width: 980, height: 640)
         .background(Palette.background)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.border))
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.cardRim, lineWidth: 1))
+        .shadow(color: .black.opacity(0.55), radius: 36, y: 14)
         .onExitCommand { isPresented = false }
         .onAppear {
             if let session = model.focusedSession ?? model.selectedTab?.sessions.first, session.provider.isAgent { provider = session.provider }

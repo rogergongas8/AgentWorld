@@ -17,6 +17,10 @@ struct ProjectMapView: View {
     @State private var pan: CGSize = .zero
     @State private var dragStart: DragStart?
     @State private var dragging = false
+    @State private var draggedNode: Int?
+    @State private var dragNodeOffset: CGSize = .zero
+    @State private var pointer: CGPoint?
+    @StateObject private var web = WebPhysics()
     @State private var pinchStart: CGFloat?
     /// Set when a script asked for a view: the map stops turning by itself.
     @State private var frozen = false
@@ -29,16 +33,15 @@ struct ProjectMapView: View {
     /// Dots colored by the clusters the links form, or by folder.
     @AppStorage("mapColorBy") private var colorBy = "clusters"
     @AppStorage("mapInsights") private var showsInsights = true
-    /// Flat (a plane you pan and zoom) or turning in 3D. Flat reads better; 3D is for the show.
+    /// Flat (a 2D interactive spiderweb you pan, zoom and pull) or turning in 3D.
     @AppStorage("mapFlat") private var flat = true
     /// The map turns slowly by itself (until you hover, select or drag).
     @AppStorage("mapSpin") private var spins = true
     /// Files that link to nothing, on the outer shell.
     @AppStorage("mapShowLoose") private var showsLoose = true
 
-    /// The guide's eight categorical hues, dark steps, in fixed order; more
-    /// folders than that share gray ("other").
-    static let groupColors: [Color] = [0x3987E5, 0xD95926, 0x199E70, 0xC98500, 0xD55181, 0x008300, 0x9085E9, 0xE66767]
+    /// Cohesive obsidian-studio categorical hues, in fixed order; more clusters share muted gray.
+    static let groupColors: [Color] = [0x60A5FA, 0xF59E56, 0x34D399, 0xFBBF24, 0xF472B6, 0x4ADE80, 0xA78BFA, 0x38BDF8]
         .map { Color(rgb: RGB(hex: $0)) }
     static let otherColor = Palette.faint
 
@@ -69,9 +72,9 @@ struct ProjectMapView: View {
             }
         }
         .background(Palette.background)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.border))
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.cardRim, lineWidth: 1))
+        .shadow(color: .black.opacity(0.55), radius: 36, y: 14)
         .onReceive(Timer.publish(every: 1.0 / 24, on: .main, in: .common).autoconnect()) { _ in
             if spins, !flat, !frozen, !dragging, hovered == nil, selected == nil, NSApp.isActive { yaw += 0.0045 }
         }
@@ -110,13 +113,10 @@ struct ProjectMapView: View {
                     .font(.mono(11)).foregroundStyle(Palette.muted)
             }
             Spacer()
-            Picker("Color by", selection: $colorBy) {
-                Text("Clusters").tag("clusters")
-                Text("Folders").tag("folders")
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 170)
+            StudioSegment(selection: $colorBy, options: [
+                ("clusters", { Text("Clusters") }),
+                ("folders", { Text("Folders") }),
+            ])
             .help("Color the files by the clusters their links form, or by the folder they're in")
             ChromeButton(symbol: "lightbulb", active: showsInsights, help: "Hubs and surprising links") { showsInsights.toggle() }
             HStack(spacing: 6) {
@@ -130,15 +130,12 @@ struct ProjectMapView: View {
             }
             .padding(.horizontal, 8)
             .frame(height: 26)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Palette.panel))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(searching ? Palette.accent.opacity(0.6) : Palette.border))
-            Picker("View", selection: $flat) {
-                Text("2D").tag(true)
-                Text("3D").tag(false)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 80)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.background))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(searching ? Palette.accent.opacity(0.6) : Palette.border))
+            StudioSegment(selection: $flat, options: [
+                (true, { Text("2D") }),
+                (false, { Text("3D") }),
+            ])
             .help("A flat map you pan and zoom, or a 3D one you turn")
             if !flat {
                 ChromeButton(symbol: "rotate.3d", active: spins, help: "Turn the map slowly (it stops while you hover, select or drag)") { spins.toggle() }
@@ -220,22 +217,30 @@ struct ProjectMapView: View {
         let hubs = Set(map.hubs.prefix(6).map(\.node))
         return GeometryReader { geometry in
             let camera = Camera(yaw: yaw, pitch: pitch, size: geometry.size, zoom: zoom, pan: pan)
-            // Flat: the plane layout, face on, nothing nearer or farther; 3D: the ball through the camera.
+            // Flat: the 2D spiderweb layout; 3D: the ball through the camera.
             let plane = Transform(bounds: map.bounds, size: geometry.size, zoom: zoom, pan: pan)
-            let projected = flat
+            let baseProjected = flat
                 ? map.positions.map { Camera.Projected(point: plane.point($0), depth: 1, factor: 1) }
                 : map.positions3D.map { camera.project($0) }
-            let focus = selected ?? hovered
+            let focus = draggedNode ?? hovered ?? selected
             let route = routeNodes(map)
             let routeLinks = Set(zip(route, route.dropFirst()).flatMap { [[$0, $1], [$1, $0]] })
             let neighbors = route.isEmpty ? focus.map { Set(map.uses[$0] + map.usedBy[$0] + [$0]) } : Set(route)
-            let order = map.graph.nodes.indices
-                .filter { showsLoose || map.linked[$0] || $0 == focus || (matches?.contains($0) ?? false) }
-                .sorted { projected[$0].depth < projected[$1].depth }
-            let frame = Frame(map: map, camera: camera, projected: projected, order: order, focus: focus, neighbors: neighbors,
-                              matches: matches, routeLinks: routeLinks, changed: changed, touched: touched, hubs: hubs)
-            TimelineView(.animation(minimumInterval: 1 / 20, paused: touched.isEmpty)) { context in
-                let pulse = 0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 3)
+            let basePoints = baseProjected.map(\.point)
+            let needsAnimation = !touched.isEmpty || (flat && (pointer != nil || draggedNode != nil || !web.isSettled))
+
+            TimelineView(.animation(minimumInterval: 1 / 60, paused: !needsAnimation)) { context in
+                let now = context.date.timeIntervalSinceReferenceDate
+                let pulse = 0.5 + 0.5 * sin(now * 3)
+                let projected: [Camera.Projected] = flat
+                    ? web.displaced(base: baseProjected, now: now, map: map, pointer: pointer, hovered: hovered,
+                                    draggedNode: draggedNode, dragOffset: dragNodeOffset)
+                    : baseProjected
+                let order = map.graph.nodes.indices
+                    .filter { showsLoose || map.linked[$0] || $0 == focus || (matches?.contains($0) ?? false) }
+                    .sorted { projected[$0].depth < projected[$1].depth }
+                let frame = Frame(map: map, camera: camera, projected: projected, order: order, focus: focus, neighbors: neighbors,
+                                  matches: matches, routeLinks: routeLinks, changed: changed, touched: touched, hubs: hubs)
                 Canvas { graphics, size in
                     drawBackdrop(&graphics, size)
                     drawLinks(&graphics, frame)
@@ -246,16 +251,44 @@ struct ProjectMapView: View {
             .contentShape(Rectangle())
             .onContinuousHover { phase in
                 switch phase {
-                case .active(let location): hovered = nearest(frame, to: location)
-                case .ended: hovered = nil
+                case .active(let location):
+                    pointer = location
+                    if draggedNode == nil {
+                        let currentProjected = flat ? web.currentProjected(base: baseProjected) : baseProjected
+                        let order = map.graph.nodes.indices.filter { showsLoose || map.linked[$0] || $0 == focus }
+                        let hitFrame = Frame(map: map, camera: camera, projected: currentProjected, order: order, focus: focus, neighbors: neighbors,
+                                             matches: matches, routeLinks: routeLinks, changed: changed, touched: touched, hubs: hubs)
+                        hovered = nearest(hitFrame, to: location)
+                    }
+                case .ended:
+                    pointer = nil
+                    if draggedNode == nil { hovered = nil }
                 }
             }
             .gesture(
                 DragGesture(minimumDistance: 3)
                     .onChanged { value in
-                        if dragStart == nil {
-                            dragStart = DragStart(yaw: yaw, pitch: pitch, pan: pan, moves: NSEvent.modifierFlags.contains(.option))
-                            dragging = true
+                        if dragStart == nil && draggedNode == nil {
+                            if flat, !NSEvent.modifierFlags.contains(.option) {
+                                let currentProjected = web.currentProjected(base: baseProjected)
+                                let order = map.graph.nodes.indices.filter { showsLoose || map.linked[$0] }
+                                let hitFrame = Frame(map: map, camera: camera, projected: currentProjected, order: order, focus: focus, neighbors: neighbors,
+                                                     matches: matches, routeLinks: routeLinks, changed: changed, touched: touched, hubs: hubs)
+                                if let hit = nearest(hitFrame, to: value.startLocation) {
+                                    draggedNode = hit
+                                    hovered = hit
+                                    dragging = true
+                                }
+                            }
+                            if draggedNode == nil {
+                                dragStart = DragStart(yaw: yaw, pitch: pitch, pan: pan, moves: NSEvent.modifierFlags.contains(.option))
+                                dragging = true
+                            }
+                        }
+                        if draggedNode != nil {
+                            dragNodeOffset = value.translation
+                            pointer = value.location
+                            return
                         }
                         guard let start = dragStart else { return }
                         if start.moves || flat {
@@ -267,6 +300,8 @@ struct ProjectMapView: View {
                     }
                     .onEnded { _ in
                         dragStart = nil
+                        draggedNode = nil
+                        dragNodeOffset = .zero
                         dragging = false
                     }
             )
@@ -290,9 +325,9 @@ struct ProjectMapView: View {
             }
             .background(ScrollZoom { delta in zoom = min(8, max(0.3, zoom * (1 + delta * 0.01))) })
             .overlay(alignment: .topLeading) {
-                if let hovered, hovered != selected, map.graph.nodes.indices.contains(hovered) {
-                    let at = projected[hovered].point
-                    tooltip(map, hovered).position(x: at.x, y: max(30, at.y - 34))
+                if let hovered, hovered != selected, draggedNode == nil, map.graph.nodes.indices.contains(hovered) {
+                    let current = flat ? web.currentPoint(index: hovered, base: basePoints[hovered]) : basePoints[hovered]
+                    tooltip(map, hovered).position(x: current.x, y: max(36, current.y - 38))
                 }
             }
         }
@@ -301,53 +336,102 @@ struct ProjectMapView: View {
 
     // MARK: - Drawing
 
-    /// A soft glow in the middle, so the map floats on dark space.
+    /// Subtle architectural dot-grid + studio spotlight in 2D; deep space glow in 3D.
     private func drawBackdrop(_ graphics: inout GraphicsContext, _ size: CGSize) {
         graphics.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(
-            Gradient(colors: [Color(rgb: RGB(hex: 0x182030)), Palette.background]),
-            center: CGPoint(x: size.width / 2, y: size.height * 0.46), startRadius: 0, endRadius: max(size.width, size.height) * 0.62))
+            Gradient(colors: [Color(rgb: RGB(hex: 0x131724)), Palette.background]),
+            center: CGPoint(x: size.width / 2, y: size.height * 0.48), startRadius: 0, endRadius: max(size.width, size.height) * 0.65))
+        if flat {
+            let step: CGFloat = 28
+            let ox = pan.width.truncatingRemainder(dividingBy: step)
+            let oy = pan.height.truncatingRemainder(dividingBy: step)
+            var dots = Path()
+            var y = oy - step
+            while y <= size.height + step {
+                var x = ox - step
+                while x <= size.width + step {
+                    dots.addEllipse(in: CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5))
+                    x += step
+                }
+                y += step
+            }
+            graphics.fill(dots, with: .color(Color.white.opacity(0.036)))
+        }
     }
 
     /// Far things fade: 0.32 at the back, 1 at the front.
     private func fog(_ depth: Double) -> Double { 0.32 + 0.68 * (depth + 1) / 2 }
 
     private func nodeRadius(_ map: ProjectMap, _ index: Int, _ projected: Camera.Projected) -> CGFloat {
-        var base: CGFloat = map.linked[index] ? 2.4 + CGFloat(log2(Double(max(1, map.graph.nodes[index].lines)))) * 0.7 : 1.5
+        var base: CGFloat = map.linked[index] ? 2.6 + CGFloat(log2(Double(max(1, map.graph.nodes[index].lines)))) * 0.72 : 1.6
         // The clusters past the first eight share gray: smaller, so the main ones stand out.
         if colorIndex(map, index) >= Self.groupColors.count { base *= 0.78 }
-        return base * projected.factor * min(1.8, max(0.75, sqrt(zoom)))
+        if index == hovered || index == draggedNode { base *= 1.24 }
+        return base * projected.factor * min(1.85, max(0.75, sqrt(zoom)))
     }
 
-    /// Links first, tinted by their cluster and faded with depth; the focused
-    /// file's links bright. Batched by color and depth, so thousands stay cheap.
+    /// A subtle organic silk arc between two points in 2D, or a straight chord in 3D.
+    private func addWebEdge(to path: inout Path, from a: CGPoint, to b: CGPoint, seed: Int) {
+        path.move(to: a)
+        guard flat else {
+            path.addLine(to: b)
+            return
+        }
+        let dx = b.x - a.x, dy = b.y - a.y
+        let length = hypot(dx, dy)
+        guard length > 12 else {
+            path.addLine(to: b)
+            return
+        }
+        let bend = min(24, length * 0.11) * (seed % 2 == 0 ? 1 : -1)
+        let control = CGPoint(x: (a.x + b.x) / 2 - dy / length * bend, y: (a.y + b.y) / 2 + dx / length * bend)
+        path.addQuadCurve(to: b, control: control)
+    }
+
+    /// Links first, drawn as delicate curved silk threads in 2D; focused links illuminate like a spiderweb.
     private func drawLinks(_ graphics: inout GraphicsContext, _ f: Frame) {
         let dimAll = f.focus != nil || !f.routeLinks.isEmpty
         var buckets: [Int: Path] = [:]
+        var focusedOutgoing = Path()
+        var focusedIncoming = Path()
+        var routePath = Path()
         for edge in f.map.graph.edges {
             let a = f.projected[edge.from], b = f.projected[edge.to]
+            let seed = edge.from * 31 + edge.to
             if !f.routeLinks.isEmpty {
                 if f.routeLinks.contains([edge.from, edge.to]) {
-                    var path = Path()
-                    path.move(to: a.point)
-                    path.addLine(to: b.point)
-                    graphics.stroke(path, with: .color(Palette.cream.opacity(0.95)), lineWidth: 2.4)
+                    addWebEdge(to: &routePath, from: a.point, to: b.point, seed: seed)
                     continue
                 }
             } else if let focus = f.focus, edge.from == focus || edge.to == focus {
-                var path = Path()
-                path.move(to: a.point)
-                path.addLine(to: b.point)
-                graphics.stroke(path, with: .color((edge.from == focus ? Palette.cream : Palette.accent).opacity(0.85)), lineWidth: 1.4)
+                if edge.from == focus {
+                    addWebEdge(to: &focusedOutgoing, from: a.point, to: b.point, seed: seed)
+                } else {
+                    addWebEdge(to: &focusedIncoming, from: a.point, to: b.point, seed: seed)
+                }
                 continue
             }
-            let bucket = min(3, Int((a.depth + b.depth + 2) / 4 * 4))
+            let bucket = flat ? 2 : min(3, Int((a.depth + b.depth + 2) / 4 * 4))
             let key = colorIndex(f.map, edge.from) * 4 + bucket
-            buckets[key, default: Path()].move(to: a.point)
-            buckets[key, default: Path()].addLine(to: b.point)
+            addWebEdge(to: &buckets[key, default: Path()], from: a.point, to: b.point, seed: seed)
         }
         for (key, path) in buckets {
-            let alpha = (0.08 + 0.09 * Double(key % 4)) * (dimAll ? 0.3 : 1)
-            graphics.stroke(path, with: .color(Self.shades[key / 4].opacity(alpha)), lineWidth: 0.6 + 0.25 * CGFloat(key % 4))
+            let baseAlpha = flat ? 0.17 : (0.08 + 0.09 * Double(key % 4))
+            let alpha = baseAlpha * (dimAll ? 0.22 : 1)
+            let width: CGFloat = flat ? 0.85 : (0.6 + 0.25 * CGFloat(key % 4))
+            graphics.stroke(path, with: .color(Self.shades[key / 4].opacity(alpha)), lineWidth: width)
+        }
+        if !focusedIncoming.isEmpty {
+            graphics.stroke(focusedIncoming, with: .color(Palette.accent.opacity(0.20)), lineWidth: 4.0)
+            graphics.stroke(focusedIncoming, with: .color(Palette.accent.opacity(0.90)), lineWidth: 1.45)
+        }
+        if !focusedOutgoing.isEmpty {
+            graphics.stroke(focusedOutgoing, with: .color(Palette.cream.opacity(0.18)), lineWidth: 4.0)
+            graphics.stroke(focusedOutgoing, with: .color(Palette.cream.opacity(0.88)), lineWidth: 1.45)
+        }
+        if !routePath.isEmpty {
+            graphics.stroke(routePath, with: .color(Palette.cream.opacity(0.22)), lineWidth: 6.0)
+            graphics.stroke(routePath, with: .color(Palette.cream.opacity(0.95)), lineWidth: 2.3)
         }
     }
 
@@ -357,29 +441,36 @@ struct ProjectMapView: View {
             let node = f.map.graph.nodes[index]
             let radius = nodeRadius(f.map, index, p)
             let dimmed = (f.neighbors.map { !$0.contains(index) } ?? false) || (f.matches.map { !$0.contains(index) } ?? false)
-            let alpha = fog(p.depth) * (f.map.linked[index] ? 1 : 0.55) * (dimmed ? 0.16 : 1)
+            let isFocused = index == f.focus
+            let alpha = fog(p.depth) * (f.map.linked[index] ? 1 : 0.50) * (dimmed ? 0.14 : 1)
             let tint = color(f.map, index)
             let rect = CGRect(x: p.point.x - radius, y: p.point.y - radius, width: radius * 2, height: radius * 2)
-            // A soft glow around hubs, and a pulsing one around what an agent touched.
-            if !dimmed, let glow = f.touched[node.file] ?? (f.hubs.contains(index) ? tint : nil) {
-                let reach = radius * (f.touched[node.file] != nil ? 3.4 + 0.8 * pulse : 3.0)
+            // A soft ambient aura around hubs, the hovered node, and agent-touched files.
+            if !dimmed, let glow = f.touched[node.file] ?? (isFocused || f.hubs.contains(index) ? tint : nil) {
+                let mult: CGFloat = f.touched[node.file] != nil ? (3.4 + 0.8 * pulse) : isFocused ? 3.8 : 2.8
+                let reach = radius * mult
                 let area = CGRect(x: p.point.x - reach, y: p.point.y - reach, width: reach * 2, height: reach * 2)
                 graphics.fill(Path(ellipseIn: area), with: .radialGradient(
-                    Gradient(colors: [glow.opacity(0.42), glow.opacity(0)]), center: p.point, startRadius: radius * 0.6, endRadius: reach))
+                    Gradient(colors: [glow.opacity(isFocused ? 0.45 : 0.30), glow.opacity(0)]), center: p.point, startRadius: radius * 0.5, endRadius: reach))
+            }
+            // Crisp dark halo in 2D so silk threads separate cleanly from the node circle.
+            if flat, !dimmed {
+                graphics.stroke(Path(ellipseIn: rect.insetBy(dx: -1.1, dy: -1.1)), with: .color(Palette.background.opacity(0.92)), lineWidth: 2.2)
             }
             graphics.fill(Path(ellipseIn: rect), with: .color(tint.opacity(alpha)))
-            // A small highlight makes the bigger files read as spheres.
-            if radius >= 3.2, !dimmed {
+            // Specular highlight only in 3D marble mode; 2D stays crisp flat vector.
+            if !flat, radius >= 3.2, !dimmed {
                 let spot = radius * 0.42
                 let at = CGPoint(x: p.point.x - radius * 0.34, y: p.point.y - radius * 0.38)
                 graphics.fill(Path(ellipseIn: CGRect(x: at.x - spot, y: at.y - spot, width: spot * 2, height: spot * 2)),
                               with: .color(Color.white.opacity(0.26 * alpha)))
             }
             if f.changed[node.file] != nil {
-                graphics.stroke(Path(ellipseIn: rect.insetBy(dx: -2.5, dy: -2.5)), with: .color(Palette.warning.opacity(dimmed ? 0.3 : 1)), lineWidth: 1.6)
+                graphics.stroke(Path(ellipseIn: rect.insetBy(dx: -2.6, dy: -2.6)), with: .color(Palette.warning.opacity(dimmed ? 0.25 : 0.95)), lineWidth: 1.5)
             }
-            if index == selected || index == pathEnd {
-                graphics.stroke(Path(ellipseIn: rect.insetBy(dx: -4, dy: -4)), with: .color(Palette.cream), lineWidth: 1.5)
+            if index == selected || index == pathEnd || index == hovered || index == draggedNode {
+                graphics.stroke(Path(ellipseIn: rect.insetBy(dx: -4.2, dy: -4.2)),
+                                with: .color(Palette.cream.opacity(index == selected || index == pathEnd ? 0.95 : 0.65)), lineWidth: 1.4)
             }
         }
     }
@@ -396,22 +487,25 @@ struct ProjectMapView: View {
             let node = f.map.graph.nodes[index]
             let isNeighbor = f.neighbors?.contains(index) ?? false
             let isHit = f.matches?.contains(index) ?? false
-            let isHub = f.hubs.contains(index) && zoom >= 0.9 && f.focus == nil && f.projected[index].depth > -0.2
+            let isHub = f.hubs.contains(index) && zoom >= 0.85 && f.focus == nil && f.projected[index].depth > -0.2
             let show = isNeighbor || isHit || isHub || (zoom >= 2.2 && node.lines > 150) || zoom >= 3.5
             guard show, f.map.linked[index] || isHit || index == f.focus else { continue }
             let p = f.projected[index]
             let radius = nodeRadius(f.map, index, p)
             let isFocus = index == f.focus
-            let at = CGPoint(x: p.point.x, y: p.point.y + radius + 9)
-            let width = CGFloat(node.name.count) * (isFocus ? 7.2 : 6.2) + 6
-            let box = CGRect(x: at.x - width / 2, y: at.y - 8, width: width, height: 16)
+            let at = CGPoint(x: p.point.x, y: p.point.y + radius + 12)
+            let width = CGFloat(node.name.count) * (isFocus ? 7.0 : 6.1) + 12
+            let box = CGRect(x: at.x - width / 2, y: at.y - 9, width: width, height: 18)
             if !isFocus, !isHit, index != pathEnd, taken.contains(where: { $0.intersects(box) }) { continue }
             taken.append(box)
-            // A dark edge under the text keeps it readable over the links.
-            graphics.draw(Text(node.name).font(.mono(isFocus ? 11.5 : 10, isFocus ? .semibold : .regular)).foregroundColor(Palette.background.opacity(0.9)),
-                          at: CGPoint(x: at.x + 1, y: at.y + 1), anchor: .center)
-            graphics.draw(Text(node.name).font(.mono(isFocus ? 11.5 : 10, isFocus ? .semibold : .regular))
-                            .foregroundColor(isFocus ? Palette.cream : Palette.text.opacity(0.5 + 0.5 * fog(p.depth))),
+            // Subtle dark pill behind labels so filenames stay effortlessly readable over the web.
+            let pill = Path(roundedRect: box, cornerRadius: 5)
+            graphics.fill(pill, with: .color(Palette.panel.opacity(isFocus ? 0.92 : 0.78)))
+            if isFocus {
+                graphics.stroke(pill, with: .color(Palette.borderStrong), lineWidth: 1)
+            }
+            graphics.draw(Text(node.name).font(.mono(isFocus ? 11 : 10, isFocus ? .semibold : .medium))
+                            .foregroundColor(isFocus ? Palette.cream : Palette.text.opacity(0.7 + 0.3 * fog(p.depth))),
                           at: at, anchor: .center)
         }
     }
@@ -485,12 +579,14 @@ struct ProjectMapView: View {
                 Circle().fill(Palette.accent.opacity(0.4)).frame(width: 11, height: 11)
                 Text("touched by an agent").font(.mono(10)).foregroundStyle(Palette.text)
             }
-            Text(flat ? "drag to move · scroll or pinch to zoom" : "drag to turn · ⌥-drag to move · scroll or pinch to zoom").font(.mono(9)).foregroundStyle(Palette.faint).padding(.top, 2)
+            Text(flat ? "hover or drag a file to pull the web · drag space to pan · scroll to zoom" : "drag to turn · ⌥-drag to move · scroll or pinch to zoom")
+                .font(.mono(9)).foregroundStyle(Palette.faint).padding(.top, 2)
         }
-        .padding(10)
+        .padding(12)
         .fixedSize()
-        .background(RoundedRectangle(cornerRadius: 8).fill(Palette.panel.opacity(0.92)))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Palette.border))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.panel.opacity(0.75)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Palette.cardRim, lineWidth: 1))
     }
 
     // MARK: - Detail
@@ -634,10 +730,11 @@ struct ProjectMapView: View {
             }
             Text("⇧-click a second one for the way between them").font(.mono(9)).foregroundStyle(Palette.faint).padding(.top, 4)
         }
-        .padding(10)
-        .frame(width: 250, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Palette.panel.opacity(0.92)))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Palette.border))
+        .padding(12)
+        .frame(width: 256, alignment: .leading)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.panel.opacity(0.75)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Palette.cardRim, lineWidth: 1))
     }
 
     /// Files the app's agents touched, in the color of the (last) one that did.
@@ -675,6 +772,150 @@ struct ProjectMapView: View {
         }
 
         func point(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * scale + offset.x, y: p.y * scale + offset.y) }
+    }
+}
+
+/// Elastic damped-spring spiderweb physics for the 2D project map: hovering a file
+/// gently tugs its neighbors along their silk threads and parts nearby unrelated nodes;
+/// dragging a file pulls the web elastically and springs back smoothly on release.
+@MainActor
+final class WebPhysics: ObservableObject {
+    private var offsets: [CGSize] = []
+    private var velocities: [CGSize] = []
+    private var lastTick: TimeInterval = 0
+    private(set) var isSettled = true
+
+    func currentPoint(index: Int, base: CGPoint) -> CGPoint {
+        guard offsets.indices.contains(index) else { return base }
+        return CGPoint(x: base.x + offsets[index].width, y: base.y + offsets[index].height)
+    }
+
+    func currentProjected(base: [ProjectMapView.Camera.Projected]) -> [ProjectMapView.Camera.Projected] {
+        guard offsets.count == base.count else { return base }
+        return base.indices.map { i in
+            let p = base[i]
+            return ProjectMapView.Camera.Projected(
+                point: CGPoint(x: p.point.x + offsets[i].width, y: p.point.y + offsets[i].height),
+                depth: p.depth, factor: p.factor)
+        }
+    }
+
+    func displaced(base: [ProjectMapView.Camera.Projected], now: TimeInterval, map: ProjectMap,
+                   pointer: CGPoint?, hovered: Int?, draggedNode: Int?, dragOffset: CGSize) -> [ProjectMapView.Camera.Projected] {
+        let count = base.count
+        if offsets.count != count {
+            offsets = Array(repeating: .zero, count: count)
+            velocities = Array(repeating: .zero, count: count)
+            lastTick = now
+        }
+        let dt = lastTick == 0 ? (1.0 / 60.0) : min(1.0 / 24.0, max(1.0 / 120.0, now - lastTick))
+        lastTick = now
+
+        // Precompute neighbor rings for the active node so the spiderweb tugs organically.
+        let active = draggedNode ?? hovered
+        var ring1 = Set<Int>()
+        var ring2 = Set<Int>()
+        if let active, active < count {
+            for n in map.uses[active] { ring1.insert(n) }
+            for n in map.usedBy[active] { ring1.insert(n) }
+            ring1.remove(active)
+            if draggedNode != nil {
+                for n in ring1 where n < count {
+                    for m in map.uses[n] { if m != active && !ring1.contains(m) { ring2.insert(m) } }
+                    for m in map.usedBy[n] { if m != active && !ring1.contains(m) { ring2.insert(m) } }
+                }
+            }
+        }
+
+        let stiffness: CGFloat = 155
+        let damping: CGFloat = 15
+        var maxEnergy: CGFloat = 0
+
+        for i in 0..<count {
+            var target = CGSize.zero
+            let bp = base[i].point
+
+            if let draggedNode, draggedNode < count {
+                if i == draggedNode {
+                    // Direct grab: instant tactile tracking with zero lag.
+                    offsets[i] = dragOffset
+                    velocities[i] = .zero
+                    maxEnergy = max(maxEnergy, abs(dragOffset.width) + abs(dragOffset.height))
+                    continue
+                } else if ring1.contains(i) {
+                    target = CGSize(width: dragOffset.width * 0.30, height: dragOffset.height * 0.30)
+                } else if ring2.contains(i) {
+                    target = CGSize(width: dragOffset.width * 0.11, height: dragOffset.height * 0.11)
+                } else if let pointer {
+                    let dx = bp.x - pointer.x, dy = bp.y - pointer.y
+                    let dist = hypot(dx, dy)
+                    if dist > 1, dist < 150 {
+                        let push = pow(1 - dist / 150, 2) * 9
+                        target = CGSize(width: dx / dist * push, height: dy / dist * push)
+                    }
+                }
+            } else if let pointer {
+                if let hovered, hovered < count {
+                    let hp = base[hovered].point
+                    if i == hovered {
+                        // Gentle magnetic lift toward cursor.
+                        let dx = pointer.x - hp.x, dy = pointer.y - hp.y
+                        let dist = hypot(dx, dy)
+                        if dist > 0.5 {
+                            let pull = min(4.5, dist * 0.25)
+                            target = CGSize(width: dx / dist * pull, height: dy / dist * pull)
+                        }
+                    } else if ring1.contains(i) {
+                        // Connected neighbors gently tug inward along the silk thread.
+                        let dx = hp.x - bp.x, dy = hp.y - bp.y
+                        let dist = hypot(dx, dy)
+                        if dist > 16 {
+                            let tug = min(7.5, dist * 0.055)
+                            target = CGSize(width: dx / dist * tug, height: dy / dist * tug)
+                        }
+                    } else {
+                        // Unrelated nearby nodes breathe gently outward to clear space around the web.
+                        let dx = bp.x - pointer.x, dy = bp.y - pointer.y
+                        let dist = hypot(dx, dy)
+                        if dist > 1, dist < 145 {
+                            let push = pow(1 - dist / 145, 2) * 11
+                            target = CGSize(width: dx / dist * push, height: dy / dist * push)
+                        }
+                    }
+                } else {
+                    // Gliding over empty web: subtle spiderweb ripple around the pointer.
+                    let dx = bp.x - pointer.x, dy = bp.y - pointer.y
+                    let dist = hypot(dx, dy)
+                    if dist > 1, dist < 110 {
+                        let push = pow(1 - dist / 110, 2) * 7
+                        target = CGSize(width: dx / dist * push, height: dy / dist * push)
+                    }
+                }
+            }
+
+            let ax = (target.width - offsets[i].width) * stiffness - velocities[i].width * damping
+            let ay = (target.height - offsets[i].height) * stiffness - velocities[i].height * damping
+            velocities[i].width += ax * dt
+            velocities[i].height += ay * dt
+            offsets[i].width += velocities[i].width * dt
+            offsets[i].height += velocities[i].height * dt
+
+            let energy = abs(offsets[i].width - target.width) + abs(offsets[i].height - target.height)
+                + abs(velocities[i].width) * 0.1 + abs(velocities[i].height) * 0.1
+            if energy > maxEnergy { maxEnergy = energy }
+        }
+
+        if pointer == nil && draggedNode == nil && maxEnergy < 0.08 {
+            for i in 0..<count {
+                offsets[i] = .zero
+                velocities[i] = .zero
+            }
+            isSettled = true
+        } else {
+            isSettled = false
+        }
+
+        return currentProjected(base: base)
     }
 }
 

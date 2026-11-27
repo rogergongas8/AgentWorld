@@ -21,58 +21,64 @@ enum Palette {
         return Color(.sRGB, red: channel(rgb.r), green: channel(rgb.g), blue: channel(rgb.b), opacity: 1 - translucency * glass)
     }
 
-    static var background: Color { surface(0x0D1014, 0.62) }
-    static var panel: Color { surface(0x13171C, 0.55, lift: 0.02) }
-    static var raised: Color { surface(0x1A1F26, 0.45, lift: 0.07) }
-    static var hover: Color { surface(0x222831, 0.3, lift: 0.1) }
-    static var selected: Color { surface(0x2A3039, 0.25, lift: 0.14) }
-    /// Hairlines: a dark rule when solid, a thin line of light on glass.
-    static var border: Color { surface(0x262C34, 0.35, lift: 0.24) }
-    static let terminalBackgroundRGB = RGB(hex: 0x0B0E12)
+    static var background: Color { surface(0x0B0C10, 0.62) }
+    static var panel: Color { surface(0x101218, 0.55, lift: 0.02) }
+    static var raised: Color { surface(0x161922, 0.45, lift: 0.06) }
+    static var hover: Color { surface(0x1D212C, 0.30, lift: 0.09) }
+    static var selected: Color { surface(0x252A37, 0.25, lift: 0.13) }
+    /// Hairlines: crisp translucent light edge, adapting cleanly to glass.
+    static var border: Color { Color.white.opacity(0.08 + 0.08 * glass) }
+    static var borderStrong: Color { Color.white.opacity(0.15 + 0.10 * glass) }
+    /// Subtle specular top-to-bottom rim for cards and floating surfaces.
+    static var cardRim: LinearGradient {
+        LinearGradient(colors: [Color.white.opacity(0.12 + 0.08 * glass), Color.white.opacity(0.04 + 0.04 * glass)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+    static let terminalBackgroundRGB = RGB(hex: 0x090A0E)
     static var terminalBackground: Color { Color(rgb: terminalBackgroundRGB).opacity(terminalAlpha) }
     /// The terminal's background lets less through than the chrome: it carries the text you read most.
     static var terminalAlpha: Double { 1 - 0.5 * glass }
 
-    static let text = Color(rgb: Theme.text)
-    static let cream = Color(rgb: Theme.cream)
-    static let muted = Color(rgb: Theme.muted)
-    static let faint = Color(rgb: Theme.faint)
+    static let text = Color(rgb: RGB(hex: 0xD2D7E0))
+    static let cream = Color(rgb: RGB(hex: 0xF4F5F7))
+    static let muted = Color(rgb: RGB(hex: 0x939CAC))
+    static let faint = Color(rgb: RGB(hex: 0x6E7789))
     static let claude = Color(rgb: Theme.claude)
-    /// The app's own highlight: the focus line, links, the selected tab. Claude's orange unless
+    /// The app's own highlight: the focus line, links, the selected tab. Provider-neutral blue unless
     /// you pick another in Settings.
-    nonisolated(unsafe) static var accentChoice = Accent.orange
+    nonisolated(unsafe) static var accentChoice = Accent.blue
     static var accent: Color { Color(rgb: accentChoice.rgb) }
-    static let live = Color(rgb: Theme.live)
-    static let warning = Color(rgb: Theme.warning)
-    static let error = Color(rgb: Theme.error)
-    static let skill = Color(rgb: Theme.color(for: .skill))
-    static let agent = Color(rgb: Theme.color(for: .agent))
-    static let mcp = Color(rgb: Theme.color(for: .mcp(server: "", tool: "")))
+    static let live = Color(rgb: RGB(hex: 0x34D399))
+    static let warning = Color(rgb: RGB(hex: 0xF5B041))
+    static let error = Color(rgb: RGB(hex: 0xF87171))
+    static let skill = Color(rgb: RGB(hex: 0xE879A8))
+    static let agent = Color(rgb: RGB(hex: 0xF59E56))
+    static let mcp = Color(rgb: RGB(hex: 0xA78BFA))
 }
 
 /// The highlight colors Settings offers.
 enum Accent: String, CaseIterable, Identifiable {
-    case orange, blue, green, violet, graphite
+    case blue, graphite, orange, green, violet
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .orange: "Orange"
         case .blue: "Blue"
-        case .green: "Green"
-        case .violet: "Violet"
         case .graphite: "Graphite"
+        case .orange: "Copper"
+        case .green: "Emerald"
+        case .violet: "Violet"
         }
     }
 
     var rgb: RGB {
         switch self {
-        case .orange: Theme.claude
-        case .blue: RGB(hex: 0x6CB6FF)
-        case .green: RGB(hex: 0x56D364)
-        case .violet: RGB(hex: 0xBC8CFF)
-        case .graphite: RGB(hex: 0xC9D1D9)
+        case .blue: RGB(hex: 0x60A5FA)
+        case .graphite: RGB(hex: 0xCBD5E1)
+        case .orange: RGB(hex: 0xE5895C)
+        case .green: RGB(hex: 0x34D399)
+        case .violet: RGB(hex: 0xA78BFA)
         }
     }
 }
@@ -239,7 +245,7 @@ struct SectionTitle: View {
     }
 }
 
-/// A rounded, hover-aware surface.
+/// A rounded, hover-aware surface with subtle specular edge lighting.
 struct HoverCard<Content: View>: View {
     var selected = false
     var accent: Color = Palette.accent
@@ -248,10 +254,70 @@ struct HoverCard<Content: View>: View {
 
     var body: some View {
         content
-            .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Palette.selected : hovering ? Palette.hover : Palette.raised))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? accent : hovering ? accent.opacity(0.5) : Palette.border, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 10).fill(selected ? Palette.selected : hovering ? Palette.hover : Palette.raised))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? accent.opacity(0.7) : hovering ? Palette.borderStrong : Palette.border, lineWidth: 1))
             .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
+            .animation(.easeOut(duration: 0.14), value: hovering)
+    }
+}
+
+/// A crisp keyboard shortcut keycap chip.
+struct Keycap: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .fixedSize()
+            .font(.code(9.5, .medium))
+            .foregroundStyle(Palette.text)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.06)))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.white.opacity(0.10), lineWidth: 1))
+    }
+}
+
+extension View {
+    /// Unified elevated chrome for floating sheets (Palette, Map, Memory, Diff, Commit, Kit).
+    func studioSheet(cornerRadius: CGFloat = 14) -> some View {
+        background(Palette.panel)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(Palette.cardRim, lineWidth: 1))
+            .shadow(color: .black.opacity(0.55), radius: 36, y: 14)
+    }
+}
+
+/// Calm obsidian segmented control matching the studio palette instead of bright system-blue pills.
+struct StudioSegment<Value: Hashable, Label: View>: View {
+    let options: [(value: Value, label: () -> Label)]
+    @Binding var selection: Value
+
+    init(selection: Binding<Value>, options: [(Value, () -> Label)]) {
+        self._selection = selection
+        self.options = options
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                let active = selection == option.value
+                Button {
+                    withAnimation(.easeOut(duration: 0.14)) { selection = option.value }
+                } label: {
+                    option.label()
+                        .font(.mono(11, active ? .semibold : .medium))
+                        .foregroundStyle(active ? Palette.cream : Palette.muted)
+                        .padding(.horizontal, 10)
+                        .frame(height: 22)
+                        .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(active ? Palette.selected : .clear))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: 7.5, style: .continuous).fill(Palette.background))
+        .overlay(RoundedRectangle(cornerRadius: 7.5, style: .continuous).stroke(Palette.border, lineWidth: 1))
     }
 }
 

@@ -50,9 +50,9 @@ struct NotesView: View {
             }
         }
         .background(Palette.background)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.border))
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.cardRim, lineWidth: 1))
+        .shadow(color: .black.opacity(0.55), radius: 36, y: 14)
         .onExitCommand {
             if editing { cancelEditing() } else if naming { naming = false } else { model.showsNotes = false }
         }
@@ -96,21 +96,15 @@ struct NotesView: View {
                 Text(message).font(.mono(10.5)).foregroundStyle(Palette.warning).lineLimit(1)
             }
             Spacer()
-            Picker("Notes", selection: $scopeFilter) {
-                Text(model.memoryScope == MemoryVault.globalScope ? "Global" : model.workspaceName(model.selectedFolder)).tag("here")
-                Text("All projects").tag("all")
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 210)
+            StudioSegment(selection: $scopeFilter, options: [
+                ("here", { Text(model.memoryScope == MemoryVault.globalScope ? "Global" : model.workspaceName(model.selectedFolder)) }),
+                ("all", { Text("All projects") }),
+            ])
             .help("This workspace's notes and the global ones, or every project's")
-            Picker("View", selection: $mode) {
-                Image(systemName: "doc.text").tag("note")
-                Image(systemName: "point.3.filled.connected.trianglepath.dotted").tag("graph")
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 80)
+            StudioSegment(selection: $mode, options: [
+                ("note", { Image(systemName: "doc.text").font(.system(size: 11)) }),
+                ("graph", { Image(systemName: "point.3.filled.connected.trianglepath.dotted").font(.system(size: 11)) }),
+            ])
             .help("A note, or the graph of how notes link")
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Palette.muted)
@@ -123,8 +117,8 @@ struct NotesView: View {
             }
             .padding(.horizontal, 8)
             .frame(height: 26)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Palette.panel))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(searchFocused ? Palette.accent.opacity(0.6) : Palette.border))
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.background))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(searchFocused ? Palette.accent.opacity(0.6) : Palette.border))
             ChromeButton(symbol: "square.and.pencil", help: "New note") {
                 naming = true
                 newName = ""
@@ -170,11 +164,11 @@ struct NotesView: View {
                             .padding(10)
                     }
                     ForEach(groups, id: \.scope) { group in
-                        Text(group.scope == MemoryVault.globalScope ? "GLOBAL · every project" : group.scope.uppercased())
-                            .font(.mono(9.5, .semibold))
-                            .foregroundStyle(group.scope == MemoryVault.globalScope ? Palette.skill : Palette.agent)
+                        Text(group.scope == MemoryVault.globalScope ? "Global · every project" : group.scope.capitalized)
+                            .font(.mono(10.5, .semibold))
+                            .foregroundStyle(group.scope == MemoryVault.globalScope ? Palette.accent : Palette.muted)
                             .padding(.horizontal, 8)
-                            .padding(.top, 8)
+                            .padding(.top, 10)
                             .padding(.bottom, 2)
                         ForEach(Self.byKind(group.notes), id: \.title) { kind in
                             if kind.title != nil || group.notes.contains(where: { $0.kind != nil }) {

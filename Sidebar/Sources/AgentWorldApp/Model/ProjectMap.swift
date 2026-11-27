@@ -88,6 +88,9 @@ extension AppModel {
     }
 
     func openProjectMap() {
+        showsPalette = false
+        showsKit = false
+        showsNotes = false
         showsMap = true
         if projectMap?.folder != selectedFolder { projectMap = nil }
         buildProjectMap(selectedFolder)

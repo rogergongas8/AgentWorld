@@ -40,30 +40,31 @@ struct CommandPalette: View {
                         selection = 0
                         model.searchHistory(PaletteScope.parse(value, default: scope).1, in: model.selectedFolder)
                     }
-                Text("esc").font(.mono(10)).foregroundStyle(Palette.faint)
-                    .padding(.horizontal, 5).padding(.vertical, 1)
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Palette.border))
+                Keycap(text: "esc")
             }
-            .padding(14)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 15)
             scopeBar(active: effectiveScope, counts: counts, total: all.ranked(by: text).count)
             Rectangle().fill(Palette.border).frame(height: 1)
             ScrollViewReader { proxy in
                 ScrollView {
                     // Plain VStack: at most 80 rows, and a lazy one kept stale rows
                     // when the section changed under it.
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 1) {
                         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                             if let header = row.header {
                                 HStack {
-                                    Text(header.uppercased()).font(.mono(9.5, .semibold)).foregroundStyle(Palette.muted)
+                                    Text(header)
+                                        .font(.mono(10.5, .semibold))
+                                        .foregroundStyle(Palette.faint)
                                     Spacer()
                                     if let more = moreCount(header, counts: counts) {
-                                        Text("\(more) more · tab").font(.mono(9.5)).foregroundStyle(Palette.faint)
+                                        Text("\(more) more · tab").font(.mono(10)).foregroundStyle(Palette.faint)
                                     }
                                 }
                                 .padding(.horizontal, 10)
                                 .padding(.top, index == 0 ? 4 : 12)
-                                .padding(.bottom, 3)
+                                .padding(.bottom, 4)
                             }
                             PaletteRow(item: row.item, selected: index == selection)
                                 .onTapGesture {
@@ -75,7 +76,7 @@ struct CommandPalette: View {
                             Text(emptyText(effectiveScope, text: text)).font(.mono(12)).foregroundStyle(Palette.faint).padding(16)
                         }
                     }
-                    .padding(6)
+                    .padding(8)
                 }
                 .onChange(of: selection) { value in
                     if rows.indices.contains(value) { proxy.scrollTo(rows[value].id) }
@@ -83,24 +84,23 @@ struct CommandPalette: View {
             }
             .frame(maxHeight: 420)
             Rectangle().fill(Palette.border).frame(height: 1)
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 hint("↑↓", "move")
-                hint("⏎", "do it")
+                hint("⏎", "run")
                 hint("tab", "section")
                 hint(">", "actions")
                 hint("@", "files")
                 hint("#", "terminals")
                 Spacer()
                 Text(model.paletteTarget.map { "→ \($0.label)" } ?? "no terminal picked")
-                    .font(.mono(10)).foregroundStyle(Palette.faint).lineLimit(1)
+                    .font(.mono(10)).foregroundStyle(Palette.muted).lineLimit(1)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Palette.background.opacity(0.45))
         }
         .frame(width: 680)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.panel))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.border))
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
+        .studioSheet(cornerRadius: 14)
         .onAppear {
             focused = true
             model.paletteTarget = model.focusedSession ?? model.panelSession
@@ -186,9 +186,9 @@ struct CommandPalette: View {
     }
 
     private func hint(_ key: String, _ label: String) -> some View {
-        HStack(spacing: 4) {
-            Text(key).font(.mono(10, .semibold)).foregroundStyle(Palette.muted)
-            Text(label).font(.mono(10)).foregroundStyle(Palette.faint)
+        HStack(spacing: 5) {
+            Keycap(text: key)
+            Text(label).font(.mono(10)).foregroundStyle(Palette.muted)
         }
     }
 
@@ -310,13 +310,17 @@ struct PaletteRow: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(item.kind).font(.mono(9.5)).foregroundStyle(item.color.opacity(0.9))
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Capsule().fill(item.color.opacity(0.12)))
+            Text(item.kind)
+                .font(.code(9.5, .medium))
+                .foregroundStyle(selected ? Palette.cream : Palette.muted)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2.5)
+                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.white.opacity(selected ? 0.08 : 0.04)))
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(RoundedRectangle(cornerRadius: 7).fill(selected ? Palette.selected : .clear))
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? Palette.selected : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(selected ? Palette.borderStrong : .clear, lineWidth: 1))
         .contentShape(Rectangle())
     }
 }

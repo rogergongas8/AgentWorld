@@ -61,6 +61,9 @@ extension AppModel {
     }
 
     func openNotes(_ id: String? = nil) {
+        showsPalette = false
+        showsKit = false
+        showsMap = false
         refreshMemory()
         if let id { openNoteID = id }
         showsNotes = true

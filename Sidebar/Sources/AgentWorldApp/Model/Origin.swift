@@ -157,16 +157,16 @@ struct OriginFilter: View {
     private func pill(title: String, count: Int, symbol: String?, color: Color, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 9)).foregroundStyle(color) }
+                if let symbol { Image(systemName: symbol).font(.system(size: 9)).foregroundStyle(selected ? Palette.cream : Palette.muted) }
                 // Only the one you're on spells its name: five names don't fit the panel.
-                if selected || symbol == nil { Text(title).font(.mono(10.5, selected ? .semibold : .regular)) }
-                Text("\(count)").font(.mono(9.5)).foregroundStyle(Palette.faint)
+                if selected || symbol == nil { Text(title).font(.mono(10.5, selected ? .semibold : .medium)) }
+                Text("\(count)").font(.code(9, .medium)).foregroundStyle(selected ? Palette.text : Palette.faint)
             }
             .foregroundStyle(selected ? Palette.cream : Palette.muted)
-            .padding(.horizontal, 7)
+            .padding(.horizontal, 8)
             .frame(height: 22)
-            .background(Capsule().fill(selected ? Palette.selected : .clear))
-            .overlay(Capsule().stroke(selected ? color.opacity(0.5) : Palette.border.opacity(0.6)))
+            .background(Capsule().fill(selected ? Palette.selected : Palette.raised.opacity(0.6)))
+            .overlay(Capsule().stroke(selected ? Palette.borderStrong : Palette.border))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -192,12 +192,17 @@ struct SkillWeightNote: View {
         let weight = model.skillWeight(for: provider, in: folder)
         let count = model.config(provider, in: folder).skills.count
         if count > 0 {
-            Text("≈ \(Format.tokens(weight)) tokens in every chat for \(count) skills")
-                .font(.mono(10))
-                .foregroundStyle(Palette.faint)
-                .lineLimit(1)
-                .help("The CLI lists every skill's name and description at the start of each chat, so the model knows what it can use. "
-                      + "It's an estimate (about 4 characters per token). Fewer or shorter skills means a lighter start.")
+            HStack(spacing: 5) {
+                Image(systemName: "gauge.low").font(.system(size: 9.5)).foregroundStyle(Palette.faint)
+                Text("≈ \(Format.tokens(weight)) tokens loaded per chat · \(count) skills")
+                    .font(.mono(10))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.faint)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .help("The CLI lists every skill's name and description at the start of each chat, so the model knows what it can use. "
+                  + "It's an estimate (about 4 characters per token). Fewer or shorter skills means a lighter start.")
         }
     }
 }

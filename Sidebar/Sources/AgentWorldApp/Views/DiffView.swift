@@ -88,10 +88,7 @@ struct DiffSheet: View {
             }
         }
         .frame(width: 880, height: 600)
-        .background(Palette.panel)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.border))
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
+        .studioSheet(cornerRadius: 14)
         // Test hooks (DebugControl `diff-edit` / `diff-type`): what the Edit button and typing do.
         .onReceive(NotificationCenter.default.publisher(for: .debugDiffEdit)) { note in
             if let text = note.object as? String {
@@ -427,10 +424,7 @@ struct CommitSheet: View {
         }
         .padding(20)
         .frame(width: 560)
-        .background(Palette.panel)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.border))
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
+        .studioSheet(cornerRadius: 14)
         .onAppear {
             focused = true
             let root = changes?.root ?? folder

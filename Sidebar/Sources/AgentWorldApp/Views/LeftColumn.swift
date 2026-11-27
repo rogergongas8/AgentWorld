@@ -76,13 +76,32 @@ struct WorkspaceList: View {
                 .foregroundStyle(Palette.faint)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        Button(action: model.chooseFolder) {
-            Label("Add a folder…", systemImage: "folder.badge.plus")
-                .font(.mono(11.5))
-                .foregroundStyle(dropTargeted ? Palette.live : Palette.muted)
+        AddFolderButton(highlighted: dropTargeted) { model.chooseFolder() }
+    }
+}
+
+private struct AddFolderButton: View {
+    let highlighted: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: "folder.badge.plus").font(.system(size: 11.5))
+                Text("Add a folder…").font(.mono(11.5))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(highlighted ? Palette.live : hovering ? Palette.cream : Palette.muted)
+            .padding(.horizontal, 8)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(hovering ? Palette.hover : .clear))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.top, 4)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
+        .padding(.top, 2)
         .help("Or drag project folders from Finder onto this column")
     }
 }
@@ -141,16 +160,16 @@ struct FolderRow: View {
                     }
                     if let branch = git?.branch {
                         HStack(spacing: 4) {
-                            Image(systemName: "arrow.triangle.branch").font(.system(size: 8))
+                            Image(systemName: "arrow.triangle.branch").font(.system(size: 8.5))
                             Text(branch).lineLimit(1)
                             if let changes = model.changes[folder], !changes.files.isEmpty {
                                 // What's uncommitted, once the Changes reader has looked.
-                                Text("· \(changes.files.count) changed").foregroundStyle(Palette.warning.opacity(0.85))
+                                Text("· \(changes.files.count)").foregroundStyle(Palette.warning)
                             } else if git?.dirty == true {
                                 Circle().fill(Palette.warning).frame(width: 5, height: 5)
                             }
                         }
-                        .font(.mono(9.5))
+                        .font(.code(9.5))
                         .foregroundStyle(Palette.faint)
                     }
                 }
@@ -162,19 +181,31 @@ struct FolderRow: View {
                         Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Palette.faint)
+                    .foregroundStyle(Palette.muted)
                     .help("Remove from the list (closes its terminals; the folder stays on disk)")
                 } else if count > 0 {
-                    Text("\(count)").font(.mono(10.5)).foregroundStyle(Palette.muted)
+                    Text("\(count)")
+                        .font(.code(10, .medium))
+                        .foregroundStyle(Palette.muted)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(Color.white.opacity(0.06)))
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Palette.selected : hovering ? Palette.hover : .clear))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? Palette.selected : hovering ? Palette.hover : .clear))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(selected ? Palette.border : .clear, lineWidth: 1))
+            .overlay(alignment: .leading) {
+                if selected {
+                    RoundedRectangle(cornerRadius: 2).fill(Palette.accent).frame(width: 2.5, height: 18).padding(.leading, 2)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
         .help(folder + (git?.dirty == true ? "\nHas uncommitted changes" : ""))
         .contextMenu {
             Button("Rename…") {
@@ -276,14 +307,16 @@ struct SessionRow: View {
                         .help("Messages from other agents, handed over when its turn is over")
                 }
             }
-            .padding(.leading, 22)
-            .padding(.trailing, 6)
-            .padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Palette.selected : hovering ? Palette.hover : .clear))
+            .padding(.leading, 20)
+            .padding(.trailing, 8)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected && session.hasFocus ? Palette.selected : selected ? Palette.raised.opacity(0.65) : hovering ? Palette.hover.opacity(0.7) : .clear))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(selected && session.hasFocus ? Palette.border : .clear, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
         .help("\(session.label) in \(session.folderName): \(session.status.text)" + (session.doing.map { " — doing: \($0)" } ?? ""))
     }
 }

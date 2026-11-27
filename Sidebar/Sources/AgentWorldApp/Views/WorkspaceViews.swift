@@ -244,10 +244,7 @@ struct NewProjectSheet: View {
         }
         .padding(22)
         .frame(width: 480)
-        .background(Palette.panel)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.border))
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
+        .studioSheet(cornerRadius: 14)
         .onAppear { DispatchQueue.main.async { firstField = true } }
     }
 

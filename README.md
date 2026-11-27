@@ -1,14 +1,10 @@
 # AgentWorld
 
-**A control room for your coding agents.** See each one as a person with its
-skills and tools, run up to nine in tiled real terminals, send one prompt to all
-of them, and let different CLIs share notes and messages.
+**A native macOS control room for your coding agents.** Run up to nine real agent CLIs in tiled terminals, send one prompt to all of them, isolate each one in its own git worktree, and let different CLIs share memory and messages.
 
-Run Claude Code, Codex, Gemini CLI, Kimi, Grok, OpenCode, Cursor Agent or Kiro
-side by side. AgentWorld reads what each one already writes to disk to show what
-every agent is doing, what it can do (skills, MCP servers, plugins) and which
-files it touched, and lets different CLIs in the same project share notes and
-talk to each other.
+`macOS 13+` · `SwiftUI + SwiftTerm` · `Zero Telemetry` · `MIT License`
+
+Run **Claude Code, Codex, Gemini CLI, Kimi, Grok, OpenCode, Cursor Agent or Kiro** side by side. AgentWorld reads what each CLI already writes to disk to show what every agent is doing, what it carries (skills, MCP servers, plugins, token overhead) and which files it touched — and lets different CLIs in the same repository share notes and coordinate.
 
 ![AgentWorld launcher](docs/screenshots/launcher.png)
 
@@ -62,12 +58,13 @@ happened. AgentWorld makes that a built-in feature instead of a habit:
   built-in workflows (second opinion, build and review, divide and conquer) let
   one agent drive the others.
 - **Token usage** by CLI, day and session (Claude Code, Codex, Gemini CLI).
-- **Project map in 3D**: your files as a graph you can turn with the mouse.
-  Files that use each other cluster into coloured islands, the most connected
-  ones glow, files with no links sit on an outer shell, rings mark what has
-  uncommitted changes and a pulse what an agent is touching. Click a file for
-  what it uses and what uses it, ⇧-click a second one for the way between
-  them. `agentworld-ctl map` lets agents ask for the structure themselves.
+- **Interactive 2D/3D project map**: your codebase as a live dependency spiderweb.
+  Files cluster by how they connect, hubs stand out, rings mark uncommitted changes
+  and a pulse shows what an agent is editing. Hover or drag any file to pull its
+  connected web elastically, click to inspect what it uses and what uses it, and
+  ⇧-click a second file to trace the shortest dependency path between them.
+  `agentworld-ctl map` (and the bundled MCP `map` tool) lets agents query impact
+  and test reachability themselves.
 - **Agents drive the app.** With `agentworld-ctl` (and the bundled `agentworld`
   skill) an agent can open helper panes beside it, hand off work and read the
   answers.
@@ -75,7 +72,7 @@ happened. AgentWorld makes that a built-in feature instead of a habit:
 
 ![The right panel: crew, changes and the project map](docs/screenshots/panel-changes.png)
 
-![The project map, in 3D](docs/screenshots/map.png)
+![Interactive 2D project dependency map](docs/screenshots/map.png)
 
 ## How it works, and what it touches
 

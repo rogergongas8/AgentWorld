@@ -16,8 +16,12 @@ struct LauncherView: View {
     var body: some View {
         // Centered in the window when it fits, scrolling when it doesn't.
         GeometryReader { geometry in
-            ScrollView {
-                content.frame(maxWidth: .infinity, minHeight: geometry.size.height)
+            ZStack(alignment: .top) {
+                RadialGradient(colors: [Palette.accent.opacity(0.06), .clear], center: UnitPoint(x: 0.5, y: 0.08), startRadius: 10, endRadius: 420)
+                    .allowsHitTesting(false)
+                ScrollView {
+                    content.frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                }
             }
         }
         .sheet(item: $installHelp) { profile in InstallSheet(profile: profile) }
@@ -47,56 +51,46 @@ struct LauncherView: View {
     }
 
     private var launcher: some View {
-            VStack(spacing: 22) {
-                VStack(spacing: 6) {
+            VStack(spacing: 24) {
+                VStack(spacing: 8) {
                     FaceRow()
                     (Text("Start coding in ").foregroundColor(Palette.cream) + Text(model.workspaceName(folder)).foregroundColor(Palette.accent))
-                        .font(.mono(22, .bold))
-                    Text(picking ? "Pick up to \(AppModel.maxPanes) (the same CLI more than once is fine), then launch them tiled in one tab."
-                                 : "Pick an agent. It runs in a real terminal right here, in this folder.")
+                        .font(.mono(24, .bold))
+                        .tracking(-0.4)
+                    Text(picking ? "Pick up to \(AppModel.maxPanes) agents (repeats are fine) to launch tiled in one tab."
+                                 : "Pick an agent to open a real terminal session in this workspace.")
                         .font(.mono(12))
                         .foregroundStyle(Palette.muted)
                 }
-                .padding(.top, 34)
+                .padding(.top, 36)
 
                 let resumable = model.resumablePanes(in: folder)
                 if !resumable.isEmpty, !picking {
                     ResumeCard(folder: folder, panes: resumable)
-                        .frame(maxWidth: 640)
+                        .frame(maxWidth: 820)
                         .padding(.horizontal, 28)
                 }
 
-                // The CLIs you have as full cards; the ones you don't, small and out of
-                // the way below. One running index over both, for the arrow keys.
+                // The CLIs you have as full cards; the ones you don't sit calmly below workflows.
                 let indexed = Array(sortedProfiles.enumerated())
                 let installed = indexed.filter { model.executable(for: $0.element) != nil }
                 let missing = indexed.filter { model.executable(for: $0.element) == nil }
-                VStack(spacing: 16) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 320), spacing: 12)], spacing: 12) {
-                        ForEach(installed, id: \.element.id) { index, profile in
-                            card(profile, index: index)
-                        }
-                    }
-                    if !missing.isEmpty {
-                        VStack(spacing: 8) {
-                            SectionTitle(title: "Not installed · click one to see how", color: Palette.faint)
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170, maximum: 240), spacing: 8)], spacing: 8) {
-                                ForEach(missing, id: \.element.id) { index, profile in
-                                    card(profile, index: index)
-                                }
-                            }
-                        }
+
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 420), spacing: 12)], spacing: 12) {
+                    ForEach(installed, id: \.element.id) { index, profile in
+                        card(profile, index: index)
                     }
                 }
-                .frame(maxWidth: 1000)
+                .frame(maxWidth: 820)
                 .padding(.horizontal, 28)
 
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     if picking {
                         Button("Cancel") {
                             picking = false
                             picked = [:]
                         }
+                        .controlSize(.regular)
                         Button {
                             model.launchTogether(sortedProfiles.flatMap { Array(repeating: $0, count: picked[$0.id] ?? 0) }, in: folder)
                             picking = false
@@ -104,6 +98,8 @@ struct LauncherView: View {
                         } label: {
                             Label("Launch \(pickedCount) together", systemImage: "square.grid.2x2")
                         }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Palette.accent)
                         .keyboardShortcut(.defaultAction)
                         .disabled(pickedCount == 0)
                     } else {
@@ -112,23 +108,32 @@ struct LauncherView: View {
                             IsolateToggle()
                             WorktreeSetupButton(folder: folder)
                         }
-                        Button {
-                            picking = true
-                        } label: {
-                            Label("Launch more than one… (up to \(AppModel.maxPanes), tiled)", systemImage: "square.grid.2x2")
-                                .font(.mono(12))
-                                .foregroundStyle(Palette.accent)
-                        }
-                        .buttonStyle(.plain)
+                        MultiLaunchButton(maxPanes: AppModel.maxPanes) { picking = true }
                     }
                 }
 
                 if !picking, model.profiles.contains(where: { !$0.isCustom && $0.provider.isAgent && model.executable(for: $0) != nil }) {
                     WorkflowRow(folder: folder)
-                        .frame(maxWidth: 1000)
+                        .frame(maxWidth: 820)
                         .padding(.horizontal, 28)
+                        .padding(.top, 4)
                 }
-                Spacer().frame(height: 30)
+
+                if !missing.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionTitle(title: "Available CLIs · click to install", color: Palette.faint)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 155, maximum: 220), spacing: 8)], spacing: 8) {
+                            ForEach(missing, id: \.element.id) { index, profile in
+                                card(profile, index: index)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: 820)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 4)
+                }
+
+                Spacer().frame(height: 32)
             }
             .frame(maxWidth: .infinity)
     }
@@ -171,15 +176,30 @@ struct WorkflowRow: View {
         VStack(alignment: .leading, spacing: 10) {
             let leads = model.profiles.filter { !$0.isCustom && $0.provider.isAgent && model.executable(for: $0) != nil }
             let lead = leads.first { $0.provider.id == leadID } ?? leads.first
-            SectionTitle(title: "Workflows · agents working together", color: Palette.agent, trailing: AnyView(
-                Picker("Led by", selection: Binding(get: { lead?.provider.id ?? "" }, set: { leadID = $0 })) {
-                    ForEach(leads, id: \.provider.id) { Text($0.provider.name).tag($0.provider.id) }
+            SectionTitle(title: "Workflows · agents working together", color: Palette.muted, trailing: AnyView(
+                HStack(spacing: 6) {
+                    Text("Led by").font(.mono(11)).foregroundStyle(Palette.faint)
+                    Menu {
+                        ForEach(leads, id: \.provider.id) { item in
+                            Button(item.provider.name) { leadID = item.provider.id }
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(lead?.provider.name ?? "").font(.mono(11, .medium)).foregroundStyle(Palette.cream)
+                            Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .semibold)).foregroundStyle(Palette.faint)
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .padding(.horizontal, 9)
+                    .frame(height: 24)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Palette.raised))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Palette.border))
                 }
-                .font(.mono(11))
-                .fixedSize()
                 .help("The CLI that runs the workflow and opens the others")
             ))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 320), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 12)], spacing: 12) {
                 ForEach(Workflow.all) { workflow in
                     WorkflowCard(workflow: workflow) {
                         guard let lead else { return }
@@ -198,38 +218,81 @@ struct WorkflowCard: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: workflow.symbol)
-                    .font(.system(size: 16))
-                    .foregroundStyle(Palette.agent)
-                    .frame(width: 24)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(workflow.title).font(.mono(13, .semibold)).foregroundStyle(Palette.cream)
-                    Text(workflow.summary).font(.mono(10.5)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: workflow.symbol)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Palette.accent)
+                        .frame(width: 28, height: 28)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.accent.opacity(0.12)))
+                    Text(workflow.title)
+                        .font(.mono(13, .semibold))
+                        .foregroundStyle(Palette.cream)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Palette.muted)
+                        .opacity(hovering ? 1 : 0)
                 }
-                Spacer(minLength: 0)
+                Text(workflow.summary)
+                    .font(.mono(11))
+                    .foregroundStyle(Palette.muted)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 10).fill(hovering ? Palette.hover : Palette.raised))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(hovering ? Palette.agent.opacity(0.6) : Palette.border))
+            .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(hovering ? Palette.hover : Palette.raised))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(hovering ? Palette.borderStrong : Palette.border))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
         .help("Opens the lead CLI with this plan typed. Add your task at the end and press return.")
     }
 }
 
-/// A little crowd of the CLIs' faces above the title.
+/// A subtle framed crowd of the CLIs' faces above the title.
 struct FaceRow: View {
     var body: some View {
         HStack(spacing: 10) {
             ForEach(Array(Provider.all.filter(\.isAgent).prefix(5).enumerated()), id: \.offset) { index, provider in
-                FaceView(figure: provider.figure, scale: 3, seed: index)
+                FaceView(figure: provider.figure, scale: 2.6, seed: index)
             }
         }
-        .padding(.bottom, 8)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Capsule().fill(Palette.raised))
+        .overlay(Capsule().stroke(Palette.cardRim, lineWidth: 1))
+        .padding(.bottom, 6)
+    }
+}
+
+struct MultiLaunchButton: View {
+    let maxPanes: Int
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "square.grid.2x2").font(.system(size: 11.5))
+                Text("Multi-launch").font(.mono(11.5, .medium)).lineLimit(1)
+            }
+            .foregroundStyle(hovering ? Palette.cream : Palette.muted)
+            .padding(.horizontal, 11)
+            .frame(height: 30)
+            .fixedSize(horizontal: true, vertical: false)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovering ? Palette.hover : Palette.raised))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(hovering ? Palette.borderStrong : Palette.border))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
+        .help("Pick several CLIs (up to \(maxPanes)) to launch tiled in one tab")
     }
 }
 
@@ -255,47 +318,62 @@ struct CLICard: View {
             if ready {
                 full(provider: provider, config: config, picked: picked)
             } else {
-                // Not installed: a small chip, not a card that competes with the real ones.
-                HStack(spacing: 10) {
-                    FaceView(figure: provider.figure, scale: 2.4, sleeping: true, seed: provider.id.count)
-                        .opacity(hovering ? 0.9 : 0.55)
+                // Not installed: a quiet chip below workflows, never competing with installed CLIs.
+                HStack(spacing: 9) {
+                    FaceView(figure: provider.figure, scale: 2.0, sleeping: true, seed: provider.id.count)
+                        .opacity(hovering ? 0.95 : 0.6)
                     Text(profile.isCustom ? profile.name : provider.name)
-                        .font(.mono(12, .medium))
-                        .foregroundStyle(hovering ? Palette.text : Palette.muted)
+                        .font(.mono(11.5, .medium))
+                        .foregroundStyle(hovering ? Palette.cream : Palette.muted)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.down.circle")
-                        .font(.system(size: 12))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(hovering ? Palette.cream : Palette.faint)
                 }
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 8).fill(picked || hovering ? Palette.raised : Palette.panel))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(picked || hovering ? Palette.accent.opacity(0.4) : Palette.border.opacity(0.7)))
+                .padding(.horizontal, 11)
+                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(picked || hovering ? Palette.raised : Palette.panel.opacity(0.7)))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(picked || hovering ? Palette.borderStrong : Palette.border))
                 .contentShape(Rectangle())
             }
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
         .help(ready ? "\(provider.tagline). Opens in a new tab in \(URL(fileURLWithPath: folder).lastPathComponent)." : "\(provider.name) isn't installed. Click to see how.")
     }
 
     private func full(provider: Provider, config: AgentConfiguration?, picked: Bool) -> some View {
-        HStack(spacing: 14) {
-                FaceView(figure: provider.figure, scale: 3.6, waving: hovering, seed: provider.id.count)
-                    .frame(width: 36, height: 22)
-                                    VStack(alignment: .leading, spacing: 3) {
-                    Text(profile.isCustom ? profile.name : provider.name)
-                        .font(.mono(13.5, .semibold))
-                        .foregroundStyle(Palette.cream)
-                        .lineLimit(1)
-                    Text(subtitle(ready: true, config: config))
-                        .font(.mono(10.5))
+        let activePick = count > 0
+        return HStack(spacing: 14) {
+                FaceView(figure: provider.figure, scale: 3.2, waving: hovering, seed: provider.id.count)
+                    .frame(width: 44, height: 44)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.background))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Palette.border, lineWidth: 1))
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 7) {
+                        Text(profile.isCustom ? profile.name : provider.name)
+                            .font(.mono(14, .semibold))
+                            .foregroundStyle(Palette.cream)
+                            .lineLimit(1)
+                        if let modelName = config?.model.map(Format.model) {
+                            Text(modelName)
+                                .font(.code(9.5, .medium))
+                                .foregroundStyle(Palette.muted)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color.white.opacity(0.05)))
+                        }
+                    }
+                    Text(config?.model != nil ? provider.tagline : subtitle(ready: true, config: config))
+                        .font(.mono(11))
                         .foregroundStyle(Palette.muted)
                         .lineLimit(1)
                     if let config {
                         Text("\(config.skills.count) skills · \(config.mcpServers.count) MCP" + (config.customAgents.isEmpty ? "" : " · \(config.customAgents.count) agents"))
-                            .font(.mono(10))
+                            .font(.mono(10.5))
+                            .monospacedDigit()
                             .foregroundStyle(Palette.faint)
                     }
                 }
@@ -310,12 +388,28 @@ struct CLICard: View {
                     } else {
                         Image(systemName: "circle").foregroundStyle(Palette.faint).font(.system(size: 16))
                     }
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(hovering ? Palette.cream : Palette.faint)
+                        .opacity(hovering || keyboardFocus ? 0.9 : 0.35)
                 }
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10).fill(picked ? Palette.selected : hovering ? Palette.hover : Palette.raised))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(picked || hovering ? Palette.accent.opacity(0.7) : Palette.border))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 88, maxHeight: 88, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(activePick ? Palette.selected : hovering ? Palette.hover : Palette.raised))
+            .overlay {
+                if activePick {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.accent.opacity(0.75), lineWidth: 1.5)
+                } else if hovering {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.accent.opacity(0.5), lineWidth: 1)
+                } else if keyboardFocus {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.borderStrong, lineWidth: 1)
+                } else {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.cardRim, lineWidth: 1)
+                }
+            }
             .contentShape(Rectangle())
     }
 
@@ -397,18 +491,19 @@ struct GridLaunchButton: View {
     var body: some View {
         Button { showing.toggle() } label: {
             HStack(spacing: 6) {
-                Image(systemName: "square.grid.3x3.fill").font(.system(size: 12))
-                Text("Grid").font(.mono(12, .semibold))
+                Image(systemName: "square.grid.3x3.fill").font(.system(size: 11.5))
+                Text("Grid").font(.mono(11.5, .semibold))
             }
             .foregroundStyle(hovering || showing ? Palette.cream : Palette.accent)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background(RoundedRectangle(cornerRadius: 7).fill(hovering || showing ? Palette.hover : Palette.raised))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Palette.border))
+            .padding(.horizontal, 11)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovering || showing ? Palette.hover : Palette.raised))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(hovering || showing ? Palette.borderStrong : Palette.border))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
         .help("Open several terminals at once, tiled (up to 3×3)")
         .popover(isPresented: $showing, arrowEdge: .bottom) {
             GridPicker(folder: folder) { showing = false }.environmentObject(model)

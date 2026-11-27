@@ -29,9 +29,7 @@ struct SwitcherView: View {
         }
         .padding(18)
         .fixedSize()
-        .background(RoundedRectangle(cornerRadius: 16).fill(Palette.panel.opacity(0.97)))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Palette.border))
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
+        .studioSheet(cornerRadius: 16)
     }
 
     private func hint(_ key: String, _ label: String) -> some View {
