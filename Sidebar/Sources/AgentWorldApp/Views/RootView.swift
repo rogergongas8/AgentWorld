@@ -11,13 +11,16 @@ struct RootView: View {
 
     /// Changes when the look does, so every view picks up the new colors and fonts.
     private var lookID: Int {
-        (Int(preferences.glass * 20) * 2 + (preferences.cleanInterface ? 1 : 0)) * 8 + (Accent.allCases.firstIndex(of: preferences.accent) ?? 0)
+        let base = (Int(preferences.glass * 20) * 2 + (preferences.cleanInterface ? 1 : 0)) * 8 + (Accent.allCases.firstIndex(of: preferences.accent) ?? 0)
+        return base * 2 + (preferences.showsPixelAvatars ? 1 : 0)
     }
 
-    /// Which sheets and overlays are up, as one number, so they ease in and out together.
+    /// Which sheet overlays are up, as one number, so occasional modals ease in smoothly.
+    /// Command Palette (⌘K) and Switcher (⌃Tab) are intentionally excluded — keyboard-initiated
+    /// 100×/day surfaces snap instantly with zero animation latency.
     private var overlayState: Int {
-        let flags = [model.showsNewProject, model.openChange != nil, model.switcher != nil, model.showsMap, model.showsNotes,
-                     model.showsCommit, model.showsShortcuts, model.showsPalette, model.showsKit]
+        let flags = [model.showsNewProject, model.openChange != nil, model.showsMap, model.showsNotes,
+                     model.showsCommit, model.showsShortcuts, model.showsKit]
         return flags.enumerated().reduce(0) { $0 | ($1.element ? 1 << $1.offset : 0) }
     }
 
@@ -50,7 +53,7 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) { UndoToast().padding(.bottom, 64) }
         .overlay { overlays }
-        .animation(.spring(response: 0.3, dampingFraction: 0.88), value: overlayState)
+        .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.22), value: overlayState)
         .background { Shortcuts() }
         .background { TrafficLightAligner() }
         .ignoresSafeArea(.container, edges: .top)
@@ -113,19 +116,20 @@ struct RootView: View {
             }
             .transition(.opacity.combined(with: .scale(scale: 0.98)))
         }
-        if model.showsPalette || model.showsKit {
+        if model.showsPalette {
             ZStack(alignment: .top) {
                 Color.black.opacity(0.45)
                     .ignoresSafeArea()
-                    .onTapGesture {
-                        model.showsPalette = false
-                        model.showsKit = false
-                    }
-                if model.showsPalette {
-                    CommandPalette(isPresented: $model.showsPalette).padding(.top, 90)
-                } else {
-                    KitBrowser(isPresented: $model.showsKit).padding(.top, 60)
-                }
+                    .onTapGesture { model.showsPalette = false }
+                CommandPalette(isPresented: $model.showsPalette).padding(.top, 90)
+            }
+        }
+        if model.showsKit {
+            ZStack(alignment: .top) {
+                Color.black.opacity(0.45)
+                    .ignoresSafeArea()
+                    .onTapGesture { model.showsKit = false }
+                KitBrowser(isPresented: $model.showsKit).padding(.top, 60)
             }
             .transition(.opacity.combined(with: .scale(scale: 0.98)))
         }
@@ -217,9 +221,9 @@ struct ChromeButton: View {
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(active ? Palette.selected : hovering ? Palette.hover : .clear))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(StudioPressStyle(scale: 0.95))
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.14), value: hovering)
+        .animation(StudioMotion.fast, value: hovering)
         .help(help)
     }
 }
@@ -247,38 +251,40 @@ struct RunningSummary: View {
         let sessions = model.allSessions
         let busy = sessions.filter { $0.status.tone == .busy }.count
         let waiting = sessions.filter { $0.status.tone == .needsYou }.count
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if busy > 0 {
                 HStack(spacing: 5) {
                     Circle().fill(Palette.live).frame(width: 6, height: 6)
-                    Text(compact ? "\(busy)" : "\(busy) working")
+                    Text(compact ? "\(busy)" : "\(busy) active")
+                        .fixedSize()
                 }
                 .foregroundStyle(Palette.live)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, compact ? 7 : 8)
                 .frame(height: 22)
                 .background(Capsule().fill(Palette.live.opacity(0.12)))
             }
             if waiting > 0 {
                 HStack(spacing: 5) {
                     Circle().fill(Palette.warning).frame(width: 6, height: 6)
-                    Text(compact ? "\(waiting)" : "\(waiting) need you")
+                    Text(compact ? "\(waiting)" : "\(waiting) input")
+                        .fixedSize()
                 }
                 .foregroundStyle(Palette.warning)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, compact ? 7 : 8)
                 .frame(height: 22)
                 .background(Capsule().fill(Palette.warning.opacity(0.14)))
             }
             if busy == 0, waiting == 0 {
-                Text(sessions.isEmpty ? (compact ? "idle" : "idle") : "\(sessions.count) open")
+                Text(sessions.isEmpty ? "idle" : "\(sessions.count) open")
+                    .fixedSize()
                     .foregroundStyle(Palette.faint)
             }
         }
         .font(.mono(11, .medium))
         .monospacedDigit()
         .lineLimit(1)
-        // A fixed slot: "1 open" → "1 working" → "1 need you" would otherwise
-        // shove every title-bar control beside it each time a status changes.
-        .frame(width: compact ? 64 : 160, alignment: .trailing)
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(minWidth: compact ? 52 : 76, alignment: .trailing)
         .help("\(busy) working · \(waiting) waiting for you · \(sessions.count) open")
     }
 }

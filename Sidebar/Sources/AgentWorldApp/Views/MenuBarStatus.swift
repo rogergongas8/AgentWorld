@@ -98,7 +98,7 @@ final class MenuBarStatus: NSObject {
         let waiting = sessions.filter { $0.status.tone == .needsYou }.count
         let working = sessions.filter { $0.status.tone == .busy }.count
         guard let lead = sessions.first else {
-            let image = NSImage(systemSymbolName: "person.2", accessibilityDescription: "AgentWorld")
+            let image = NSImage(systemSymbolName: "terminal", accessibilityDescription: "AgentWorld")
             image?.isTemplate = true
             button.image = image
             button.attributedTitle = NSAttributedString(string: "")
@@ -106,8 +106,14 @@ final class MenuBarStatus: NSObject {
             return
         }
         let tone = lead.status.tone
-        button.image = Self.faceImage(lead.provider.figure, busy: tone == .busy, sleeping: tone == .idle,
-                                      t: Date().timeIntervalSinceReferenceDate, seed: lead.label.count)
+        if Palette.showsPixelAvatars {
+            button.image = Self.faceImage(lead.provider.figure, busy: tone == .busy, sleeping: tone == .idle,
+                                          t: Date().timeIntervalSinceReferenceDate, seed: lead.label.count)
+        } else {
+            let image = NSImage(systemSymbolName: "terminal.fill", accessibilityDescription: "AgentWorld")
+            image?.isTemplate = true
+            button.image = image
+        }
         let (text, color): (String, NSColor) = waiting > 0 ? ("\(waiting)", NSColor(rgb: Theme.warning))
             : working > 0 ? ("\(working)", NSColor(rgb: Theme.live))
             : ("\(sessions.count)", .secondaryLabelColor)
@@ -214,8 +220,7 @@ private struct StatusRow: View {
         let tone = session.status.tone
         Button(action: action) {
             HStack(spacing: 10) {
-                FaceView(figure: session.provider.figure, scale: 2, busy: tone == .busy, sleeping: tone == .idle)
-                    .frame(width: 26)
+                ProviderMark(provider: session.provider, size: 22, busy: tone == .busy, sleeping: tone == .idle, framed: !Palette.showsPixelAvatars)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.workspaceName(session.folder)).font(.mono(12, .semibold)).foregroundStyle(Palette.cream).lineLimit(1)
                     Text(session.worktree.map { "\(session.label) · \($0.name)" } ?? session.label)

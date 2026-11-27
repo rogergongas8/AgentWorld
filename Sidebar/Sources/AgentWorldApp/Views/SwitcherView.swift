@@ -49,8 +49,8 @@ struct SwitcherCard: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            FaceView(figure: session.provider.figure, scale: 5, waving: selected, busy: session.status.tone == .busy)
-                .frame(width: 60, height: 40)
+            ProviderMark(provider: session.provider, size: 46, busy: session.status.tone == .busy, waving: selected, framed: !Palette.showsPixelAvatars)
+                .frame(width: 52, height: 46)
             Text(session.label).font(.mono(12.5, .semibold)).foregroundStyle(selected ? Palette.cream : Palette.text).lineLimit(1)
             Text(session.folderName).font(.mono(10.5)).foregroundStyle(Palette.muted).lineLimit(1)
             HStack(spacing: 5) {

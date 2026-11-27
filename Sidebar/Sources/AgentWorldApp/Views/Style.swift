@@ -11,6 +11,8 @@ enum Palette {
     /// below let the blurred desktop through in proportion, the larger ones the most so the
     /// cards and the text on them stay legible.
     nonisolated(unsafe) static var glass = 0.0
+    /// Off by default: crisp vector studio marks. Turn on in Settings › Appearance for retro pixel characters.
+    nonisolated(unsafe) static var showsPixelAvatars = false
 
     /// A surface of the solid look that, with glass, lets the desktop through and lifts toward
     /// white: frosted glass catches light, it doesn't just get darker. Nothing changes at 0.
@@ -216,6 +218,103 @@ extension CharacterFigure {
 
 extension Provider {
     var swiftColor: Color { Color(rgb: color) }
+
+    /// Crisp geometric SF Symbol representing each CLI in Studio Pro mode.
+    var symbol: String {
+        switch id {
+        case "claude": "asterisk"
+        case "codex": "hexagon"
+        case "gemini": "sparkle"
+        case "kimi": "moon.stars"
+        case "grok": "bolt.horizontal"
+        case "opencode": "chevron.left.forwardslash.chevron.right"
+        case "cursor": "cursorarrow.rays"
+        case "kiro": "cube"
+        case "terminal": "terminal"
+        default: "terminal"
+        }
+    }
+
+    var monogram: String {
+        switch id {
+        case "claude": "CC"
+        case "codex": "CX"
+        case "gemini": "GM"
+        case "kimi": "KM"
+        case "grok": "GK"
+        case "opencode": "OC"
+        case "cursor": "CR"
+        case "kiro": "KR"
+        case "terminal": ">_"
+        default: String(name.prefix(2)).uppercased()
+        }
+    }
+}
+
+/// Crisp vector identity mark for a CLI provider (or its pixel face if `showsPixelAvatars` is on).
+struct ProviderMark: View {
+    let provider: Provider
+    var size: CGFloat = 14
+    var busy = false
+    var waving = false
+    var sleeping = false
+    var framed = false
+    var seed = 0
+
+    var body: some View {
+        if Palette.showsPixelAvatars {
+            FaceView(figure: provider.figure, scale: max(1.4, size / 5.5), waving: waving, busy: busy, sleeping: sleeping, seed: seed)
+        } else {
+            let tint: Color = sleeping ? Palette.faint : provider.swiftColor
+            let glyph = Image(systemName: provider.symbol)
+                .font(.system(size: framed ? size * 0.44 : size * 0.85, weight: .semibold))
+                .foregroundStyle(framed ? tint : (waving ? Palette.cream : tint))
+            if framed {
+                glyph
+                    .frame(width: size, height: size)
+                    .background(
+                        RoundedRectangle(cornerRadius: max(6, size * 0.23), style: .continuous)
+                            .fill(tint.opacity(sleeping ? 0.06 : 0.11))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: max(6, size * 0.23), style: .continuous)
+                            .stroke(tint.opacity(sleeping ? 0.14 : 0.28), lineWidth: 1)
+                    )
+            } else {
+                glyph.frame(width: size + 2, height: size + 2)
+            }
+        }
+    }
+}
+
+/// Crisp 2-letter uppercase monogram tile for a custom subagent (or its pixel face when enabled).
+struct AgentMark: View {
+    let name: String
+    var size: CGFloat = 28
+    var busy = false
+    var waving = false
+    var accent: Color = Palette.agent
+
+    var body: some View {
+        if Palette.showsPixelAvatars {
+            FaceView(figure: .crew(CharacterLook(name: name)), scale: max(1.8, size / 11), waving: waving, busy: busy)
+        } else {
+            Text(Self.initials(for: name))
+                .font(.code(max(8.5, size * 0.36), .semibold))
+                .foregroundStyle(waving ? Palette.cream : accent)
+                .frame(width: size, height: size)
+                .background(RoundedRectangle(cornerRadius: max(5, size * 0.25), style: .continuous).fill(accent.opacity(waving ? 0.20 : 0.12)))
+                .overlay(RoundedRectangle(cornerRadius: max(5, size * 0.25), style: .continuous).stroke(accent.opacity(waving ? 0.45 : 0.24), lineWidth: 1))
+        }
+    }
+
+    static func initials(for name: String) -> String {
+        let parts = name.split { $0 == "-" || $0 == "_" || $0 == " " || $0 == "." }.filter { !$0.isEmpty }
+        if parts.count >= 2 {
+            return (String(parts[0].prefix(1)) + String(parts[1].prefix(1))).uppercased()
+        }
+        return String(name.prefix(2)).uppercased()
+    }
 }
 
 // MARK: - Small building blocks
@@ -258,6 +357,27 @@ struct HoverCard<Content: View>: View {
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? accent.opacity(0.7) : hovering ? Palette.borderStrong : Palette.border, lineWidth: 1))
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.14), value: hovering)
+    }
+}
+
+/// Motion tokens following Emil Kowalski's design-engineering criteria:
+/// fast, crisp custom ease-out curves for UI feedback; never animate 100×/day keyboard shortcuts.
+enum StudioMotion {
+    /// Strong ease-out (`cubic-bezier(0.23, 1, 0.32, 1)`) for responsive UI transitions.
+    static let easeOut = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.18)
+    /// Tactile press / micro-state feedback.
+    static let fast = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.12)
+}
+
+/// Tactile press feedback (`scale(0.975)` on active press) so buttons and interactive surfaces feel responsive.
+struct StudioPressStyle: ButtonStyle {
+    var scale: CGFloat = 0.975
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .animation(StudioMotion.fast, value: configuration.isPressed)
     }
 }
 

@@ -297,7 +297,11 @@ struct PaletteRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Group {
-                if let figure = item.figure {
+                if let provider = item.provider {
+                    ProviderMark(provider: provider, size: 22, waving: selected, framed: !Palette.showsPixelAvatars)
+                } else if let agentName = item.agentName {
+                    AgentMark(name: agentName, size: 22, waving: selected)
+                } else if let figure = item.figure {
                     FaceView(figure: figure, scale: 2, waving: selected).frame(width: 22, height: 13)
                 } else {
                     Image(systemName: item.symbol).foregroundStyle(item.color).frame(width: 22)
@@ -332,6 +336,8 @@ struct PaletteItem: Identifiable {
     let title: String
     var subtitle: String? = nil
     var symbol = "circle"
+    var provider: Provider? = nil
+    var agentName: String? = nil
     var figure: CharacterFigure? = nil
     var color: Color = Palette.muted
     /// Extra words it answers to.
@@ -364,7 +370,7 @@ struct PaletteItem: Identifiable {
         // Terminals you have open.
         for session in model.allSessions {
             items.append(PaletteItem(id: "session:\(session.id)", kind: "terminal", title: session.label,
-                                     subtitle: "\(session.folderName) · \(session.status.text)", figure: session.provider.figure,
+                                     subtitle: "\(session.folderName) · \(session.status.text)", provider: session.provider,
                                      color: session.status.tone.color, keywords: "go jump open switch", weight: 30) { $0.reveal(session) })
         }
 
@@ -372,7 +378,7 @@ struct PaletteItem: Identifiable {
         for profile in model.profiles where model.executable(for: profile) != nil {
             let name = profile.isCustom ? profile.name : profile.provider.name
             items.append(PaletteItem(id: "launch:\(profile.id)", kind: "launch", title: "New \(name)", subtitle: "in \(folderName)",
-                                     figure: profile.provider.figure, color: Palette.accent, keywords: "start run open new tab", weight: 20) {
+                                     provider: profile.provider, color: Palette.accent, keywords: "start run open new tab", weight: 20) {
                 $0.launch(profile, in: folder)
             })
             if let tab = model.selectedTab, tab.folder == folder, tab.sessions.count < AppModel.maxPanes, !model.showsLauncher {
@@ -408,7 +414,7 @@ struct PaletteItem: Identifiable {
         // Agents to chat with.
         for (provider, agent) in model.agents(in: folder) {
             items.append(PaletteItem(id: "agent:\(provider.id)|\(agent.qualifiedName)", kind: "agent", title: "Chat with \(agent.name)",
-                                     subtitle: agent.description.map(SkillCategory.summarize), figure: .crew(CharacterLook(name: agent.name)),
+                                     subtitle: agent.description.map(SkillCategory.summarize), agentName: agent.name,
                                      color: Palette.agent, keywords: "subagent talk", weight: 6) {
                 $0.startChat(with: agent, provider: provider, in: folder)
             })
@@ -433,7 +439,7 @@ struct PaletteItem: Identifiable {
             let provider = model.provider(of: past)
             let said = model.historyMatches[past.id]
             items.append(PaletteItem(id: "resume:\(past.id)", kind: "resume", title: past.title,
-                                     subtitle: "\(provider.name) · \(AppModel.ago(past.lastUsed))" + (said.map { " · …\($0)…" } ?? ""), figure: provider.figure,
+                                     subtitle: "\(provider.name) · \(AppModel.ago(past.lastUsed))" + (said.map { " · …\($0)…" } ?? ""), provider: provider,
                                      color: provider.swiftColor,
                                      keywords: "history resume continue past session conversation " + (said == nil ? "" : model.historyQuery),
                                      weight: index < 3 ? 2 : 1) {
@@ -467,6 +473,11 @@ struct PaletteItem: Identifiable {
                                  symbol: "shippingbox", color: Palette.mcp, keywords: "mcp plugins skills commands library", weight: 1) { $0.showsKit = true })
         items.append(PaletteItem(id: "act:sidebar", kind: "view", title: model.showsSidebar ? "Hide workspaces" : "Show workspaces",
                                  symbol: "sidebar.left", keywords: "sidebar left column folders", weight: 1) { $0.showsSidebar.toggle() })
+        items.append(PaletteItem(id: "act:preview", kind: "view", title: model.showsPreview ? "Hide live web preview" : "Live web preview",
+                                 subtitle: "Side-by-side localhost browser (\(Keys.preview.label))",
+                                 symbol: "globe", color: Palette.accent, keywords: "browser localhost web preview mobile dev server", weight: 2) {
+            $0.showsPreview.toggle()
+        })
         items.append(PaletteItem(id: "act:map", kind: "view", title: "Project map", subtitle: "every file as a dot, linked to the ones it uses",
                                  symbol: "point.3.connected.trianglepath.dotted", color: Palette.accent,
                                  keywords: "graph dependencies imports files structure architecture", weight: 2) { $0.openProjectMap() })

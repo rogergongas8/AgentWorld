@@ -69,6 +69,7 @@ enum Keys {
     // Views and actions
     static let map = Chord("m", [.command, .shift])      // Map
     static let memory = Chord("r", [.command, .shift])   // Remember: the notes the agents share
+    static let preview = Chord("l", [.command, .shift])  // Live web preview pane
     static let commit = Chord("c", [.command, .shift])   // Commit
     static let undoDiscard = Chord("u", [.command, .shift])      // Undo the last discard
     static let panel = Chord("i", [.command, .option])   // the Inspector: show or hide the panel
@@ -93,12 +94,13 @@ enum Keys {
             ("⌥⌘→ / ←", "Next / previous pane"),
             ("⌥⌘1…9", "Go to pane 1…9"), ("⌥⌘↓ / ↑", "Next / previous workspace"), (zoom.label, "Zoom one pane")]),
         ("Views and actions", [
-            (map.label, "Project map"), (memory.label, "Memory: the notes your agents share"), (commit.label, "Commit the changes"),
+            (map.label, "Project map"), (memory.label, "Memory: the notes your agents share"),
+            (preview.label, "Live web preview (localhost)"), (commit.label, "Commit the changes"),
             (undoDiscard.label, "Undo the last discard"), (panel.label, "Show or hide the right panel"),
             (sidebar.label, "Show or hide the workspaces"), (broadcast.label, "Send one prompt to every pane"),
             (settings.label, "Settings"), (shortcuts.label, "This list")]),
         ("In the right panel", [
-            ("type", "Start filtering (after ⌘F)"), ("↑ ↓", "Move"), ("← →  or  tab", "Crew · Skills · Tools · Changes · Memory"),
+            ("type", "Start filtering (after ⌘F)"), ("↑ ↓", "Move"), ("← →  or  tab", "Agents · Skills · Tools · Changes · Memory"),
             ("↩", "Open the card; again: use it in the terminal"), ("⌘↩", "Edit it"), ("esc", "Back, then out"),
             ("1–6", "Jump to a section"), ("n", "New agent or skill")]),
     ]

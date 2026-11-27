@@ -40,14 +40,22 @@ struct PanelStage: View {
                 caption(now: now)
             }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.raised))
-        .overlay {
-            if let tone = session?.status.tone, tone == .busy || tone == .needsYou {
-                RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(tone.color.opacity(0.35), lineWidth: 1)
-            } else {
-                RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Palette.cardRim, lineWidth: 1)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            Group {
+                if let tone = session?.status.tone, tone == .needsYou {
+                    Palette.warning.opacity(0.05)
+                } else {
+                    Color.clear
+                }
             }
+        )
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(session?.status.tone == .needsYou ? Palette.warning.opacity(0.35) : Palette.border)
+                .frame(height: 1)
         }
     }
 
@@ -203,10 +211,8 @@ struct PanelStage: View {
     @ViewBuilder private func caption(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                // With the scene folded away the agent keeps its face here.
                 if !preferences.showsPanelScene, let session {
-                    FaceView(figure: session.provider.figure, scale: 2.4, busy: session.status.tone == .busy)
-                        .frame(width: 26, height: 16)
+                    ProviderMark(provider: session.provider, size: 15, busy: session.status.tone == .busy)
                 }
                 StatusDot(tone: session?.status.tone ?? .idle)
                 Text(headline(now: now))
@@ -221,17 +227,19 @@ struct PanelStage: View {
                         .padding(.vertical, 2)
                         .background(Capsule().fill(Color.white.opacity(0.05)))
                 }
-                Button {
-                    preferences.showsPanelScene.toggle()
-                } label: {
-                    Image(systemName: preferences.showsPanelScene ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 9, weight: .bold))
-                        .frame(width: 20, height: 20)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.04)))
+                if Palette.showsPixelAvatars || preferences.showsPanelScene {
+                    Button {
+                        preferences.showsPanelScene.toggle()
+                    } label: {
+                        Image(systemName: preferences.showsPanelScene ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                            .frame(width: 20, height: 20)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.04)))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.muted)
+                    .help(preferences.showsPanelScene ? "Fold the pixel scene away" : "Show the pixel scene")
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.muted)
-                .help(preferences.showsPanelScene ? "Fold the pixel scene away" : "Show the pixel scene")
             }
             .lineLimit(1)
             .frame(height: 20)
@@ -250,47 +258,49 @@ struct PanelStage: View {
     }
 
     private func headline(now: Date) -> String {
-        guard let session else { return "Pick a CLI to start" }
-        if let done = paneHelpers.last(where: { justFinished($0, now: now) }) { return "#\(done.number) \(done.label) is done!" }
+        guard let session else { return "Standby" }
+        if let done = paneHelpers.last(where: { justFinished($0, now: now) }) { return "#\(done.number) \(done.label) finished" }
         if let arriving = paneHelpers.last(where: { now.timeIntervalSince($0.startedAt) < Self.walkIn }) {
-            return "#\(arriving.number) \(arriving.label) joins"
+            return "#\(arriving.number) \(arriving.label) joined"
         }
         let activity = session.activity
         let elapsed = now.timeIntervalSince(activity.since)
         if session.status.tone == .ended { return "Finished" }
         switch activity.status {
         case .idle:
-            if elapsed > Animator.sleepAfter { return "Asleep" }
-            if elapsed > 20 { return Int((elapsed - 20) / 15) % 2 == 0 ? "Playing" : "Coffee break" }
-            return "Ready"
-        case .waitingForUser: return "Your turn"
-        case .done: return "Done!"
-        case .failed: return "Something failed"
+            if Palette.showsPixelAvatars {
+                if elapsed > Animator.sleepAfter { return "Asleep" }
+                if elapsed > 20 { return Int((elapsed - 20) / 15) % 2 == 0 ? "Playing" : "Coffee break" }
+            }
+            return elapsed > 20 ? "Idle" : "Ready"
+        case .waitingForUser: return "Needs input"
+        case .done: return "Done"
+        case .failed: return "Action failed"
         default: break
         }
         switch activity.flavor {
         case .tests: return "Running tests"
-        case .git: return "Using git"
-        case .install: return "Installing"
+        case .git: return "Git operation"
+        case .install: return "Installing dependencies"
         case .build: return "Building"
-        case .newFile: return "Writing a file"
-        case .web: return "On the web"
-        case .mcp: return "Using a connected tool"
-        case .delegate: return "Sending out a helper"
+        case .newFile: return "Writing file"
+        case .web: return "Fetching web"
+        case .mcp: return "Using MCP tool"
+        case .delegate: return "Delegating subagent"
         case .todo, .plan: return "Planning"
         case .skill, .plain: return activity.status.title
         }
     }
 
     private func detail(now: Date) -> String {
-        guard let session else { return "Your crew is waiting. Open a CLI and they get to work." }
+        guard let session else { return "Launch an agent or press \(Keys.palette.label) to start a session." }
         let elapsed = now.timeIntervalSince(session.activity.since)
         var text: String
         switch session.activity.status {
         case .idle where session.status.tone != .ended:
-            text = elapsed < 5 ? "Type in the terminal to give it a task" : "Nothing to do for \(Format.duration(elapsed)) · type to wake it"
+            text = elapsed < 5 ? "Ready for a prompt in the terminal" : "Idle for \(Format.duration(elapsed))"
         case .thinking:
-            text = "Working out what to do next"
+            text = "Reasoning through next step"
         default:
             text = session.status.text
         }

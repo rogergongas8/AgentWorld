@@ -20,10 +20,15 @@ struct CodeArea: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if model.showsPreview {
+                    Rectangle().fill(Palette.border).frame(width: 1)
+                    WebPreviewPane()
+                        .frame(minWidth: 360, idealWidth: 440, maxWidth: model.showsInspector ? 480 : 620)
+                }
                 if model.showsInspector {
                     Rectangle().fill(Palette.border).frame(width: 1)
                     InspectorView(panel: model.panel, session: model.panelSession, folder: model.selectedFolder)
-                        .frame(width: 368)
+                        .frame(width: 382)
                         .background(Palette.panel)
                         .background { if Palette.glass > 0 { BlurBehindWindow(material: .sidebar) } }
                 }
@@ -108,6 +113,9 @@ struct TabStrip: View {
                     AddPaneMenu(tab: tab)
                     Rectangle().fill(Palette.border).frame(width: 1, height: 15).padding(.horizontal, 3)
                 }
+                ChromeButton(symbol: "globe", active: model.showsPreview, help: "Live web preview for localhost (\(Keys.preview.label))") {
+                    model.showsPreview.toggle()
+                }
                 ChromeButton(symbol: "point.3.connected.trianglepath.dotted", active: model.showsMap, help: "Map of the project: files and how they connect (\(Keys.map.label))") {
                     if model.showsMap { model.showsMap = false } else { model.openProjectMap() }
                 }
@@ -187,7 +195,7 @@ struct TabChip: View {
         let accent = Palette.accent
         HStack(spacing: 8) {
             if let lead = tab.sessions.first {
-                TabFace(session: lead).frame(width: 16, height: 10)
+                TabFace(session: lead).frame(width: 16, height: 14)
             }
             if renaming {
                 TextField("Tab name", text: $newTitle)
@@ -333,7 +341,7 @@ struct TabDrop: DropDelegate {
 
 struct TabFace: View {
     @ObservedObject var session: TerminalSession
-    var body: some View { FaceView(figure: session.provider.figure, scale: 1.6, busy: session.status.tone == .busy) }
+    var body: some View { ProviderMark(provider: session.provider, size: 13, busy: session.status.tone == .busy) }
 }
 
 struct TabStatusDot: View {
@@ -359,8 +367,7 @@ struct SessionPane: View {
         VStack(spacing: 0) {
             if showsHeader {
                 HStack(spacing: 8) {
-                    FaceView(figure: session.provider.figure, scale: 1.4, busy: session.status.tone == .busy)
-                        .frame(width: 14, height: 9)
+                    ProviderMark(provider: session.provider, size: 13, busy: session.status.tone == .busy)
                     Text(session.label).font(.mono(11, .semibold)).foregroundStyle(Palette.cream)
                     StatusDot(tone: session.status.tone)
                     Text(session.status.text).font(.mono(10)).foregroundStyle(Palette.faint).lineLimit(1)

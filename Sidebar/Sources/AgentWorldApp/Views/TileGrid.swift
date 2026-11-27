@@ -80,10 +80,9 @@ struct BroadcastBar: View {
         let running = tab.sessions.filter { $0.health == .running }
         let canSend = !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !running.isEmpty
         HStack(spacing: 10) {
-            HStack(spacing: -3) {
+            HStack(spacing: 4) {
                 ForEach(running.prefix(AppModel.maxPanes)) { session in
-                    FaceView(figure: session.provider.figure, scale: 1.8, busy: session.status.tone == .busy, seed: session.label.count)
-                        .frame(width: 20, height: 12)
+                    ProviderMark(provider: session.provider, size: 15, busy: session.status.tone == .busy, seed: session.label.count)
                 }
             }
             .padding(.leading, 2)
@@ -189,14 +188,15 @@ struct TilePane: View {
 
     var body: some View {
         let focused = showsHeader && session.hasFocus
+        let needsInput = session.status.tone == .needsYou
+        let busy = session.status.tone == .busy
         // One highlight for every CLI: the interface doesn't change color with what runs in it.
         let accent = Palette.accent
         VStack(spacing: 0) {
             if showsHeader {
                 HStack(spacing: 8) {
-                    FaceView(figure: session.provider.figure, scale: 1.6, busy: session.status.tone == .busy)
-                        .frame(width: 16, height: 10)
-                    Text(session.label).font(.mono(11, .semibold)).foregroundStyle(focused ? accent : Palette.text)
+                    ProviderMark(provider: session.provider, size: 14, busy: busy)
+                    Text(session.label).font(.mono(11, .semibold)).foregroundStyle(needsInput ? Palette.warning : focused ? accent : Palette.text)
                         .lineLimit(1).layoutPriority(1)
                     StatusDot(tone: session.status.tone)
                         .help(session.status.text)
@@ -216,6 +216,23 @@ struct TilePane: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Spacer(minLength: 4)
+                    if needsInput {
+                        Button { session.focus() } label: {
+                            HStack(spacing: 4) {
+                                Circle().fill(Palette.warning).frame(width: 5, height: 5)
+                                Text("Input").font(.mono(9.5, .semibold))
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                            .foregroundStyle(Palette.warning)
+                            .padding(.horizontal, 7)
+                            .frame(height: 19)
+                            .background(Capsule().fill(Palette.warning.opacity(0.16)))
+                            .overlay(Capsule().stroke(Palette.warning.opacity(0.45), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .fixedSize()
+                        .help("This agent is waiting for your input — click to focus")
+                    }
                     PaneButton(symbol: tab.zoomedID == session.id ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                                help: tab.zoomedID == session.id ? "Back to all panes (\(Keys.zoom.label))" : "Zoom this pane (\(Keys.zoom.label))") {
                         tab.zoomedID = tab.zoomedID == session.id ? nil : session.id
@@ -225,12 +242,15 @@ struct TilePane: View {
                 }
                 .padding(.horizontal, 10)
                 .frame(height: 30)
-                .background(focused ? Palette.raised : Palette.panel)
+                .background(needsInput ? Palette.raised : focused ? Palette.raised : Palette.panel)
+                .overlay(needsInput ? Palette.warning.opacity(0.06) : .clear)
                 .overlay(alignment: .bottom) {
-                    Rectangle().fill(Palette.border).frame(height: 1)
+                    Rectangle().fill(needsInput ? Palette.warning.opacity(0.35) : Palette.border).frame(height: 1)
                 }
                 .overlay(alignment: .top) {
-                    Rectangle().fill(focused ? accent.opacity(0.85) : .clear).frame(height: 1.5)
+                    Rectangle()
+                        .fill(needsInput ? Palette.warning : focused ? accent.opacity(0.9) : busy ? Palette.live.opacity(0.75) : .clear)
+                        .frame(height: needsInput ? 2 : 1.5)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { session.focus() }
@@ -254,6 +274,13 @@ struct TilePane: View {
             }
         }
         .background(Palette.terminalBackground)
+        .overlay {
+            if needsInput {
+                Rectangle()
+                    .stroke(Palette.warning.opacity(0.85), lineWidth: 1.5)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 }
 
@@ -291,15 +318,18 @@ struct ArrivalOverlay: View {
                 let walk = min(1, elapsed / 2.2)
                 let fade = elapsed > Self.lasts - 0.5 ? (Self.lasts - elapsed) / 0.5 : 1
                 GeometryReader { geometry in
-                    HStack(alignment: .bottom, spacing: 10) {
-                        PixelImage(canvas: StageActor.canvas(session.provider.figure,
-                                                             pose: walk < 1 ? Animator.walking(frame: Int(elapsed * 8)) : Animator.waving(t: elapsed)),
-                                   scale: 3)
+                    HStack(alignment: .center, spacing: 10) {
+                        if Palette.showsPixelAvatars {
+                            PixelImage(canvas: StageActor.canvas(session.provider.figure,
+                                                                 pose: walk < 1 ? Animator.walking(frame: Int(elapsed * 8)) : Animator.waving(t: elapsed)),
+                                       scale: 3)
+                        } else {
+                            ProviderMark(provider: session.provider, size: 30, framed: true)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text("#\(session.number) \(session.label)").font(.mono(12, .semibold)).foregroundStyle(Palette.cream)
-                            Text("here to help \(lead.label)").font(.mono(10.5)).foregroundStyle(Palette.muted)
+                            Text("opened by \(lead.label)").font(.mono(10.5)).foregroundStyle(Palette.muted)
                         }
-                        .padding(.bottom, 8)
                     }
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 10).fill(Palette.panel.opacity(0.92)))

@@ -16,9 +16,9 @@ struct ResumeCard: View {
             model.resume(in: folder)
         } label: {
             HStack(spacing: 14) {
-                HStack(spacing: 4) {
+                HStack(spacing: 6) {
                     ForEach(Array(panes.prefix(4).enumerated()), id: \.offset) { index, pane in
-                        FaceView(figure: figure(pane), scale: 2.6, waving: hovering, seed: index).frame(width: 26, height: 16)
+                        ProviderMark(provider: provider(pane), size: 22, waving: hovering, framed: !Palette.showsPixelAvatars, seed: index)
                     }
                 }
                 VStack(alignment: .leading, spacing: 3) {
@@ -38,8 +38,8 @@ struct ResumeCard: View {
         .help("Reopens them tiled in one tab. CLIs that can (Claude Code, Codex) continue the same conversation.")
     }
 
-    private func figure(_ pane: SavedPane) -> CharacterFigure {
-        model.profiles.first { $0.name == pane.profile }?.provider.figure ?? Provider.terminal.figure
+    private func provider(_ pane: SavedPane) -> Provider {
+        model.profiles.first { $0.name == pane.profile }?.provider ?? Provider.terminal
     }
 
     private var summary: String {

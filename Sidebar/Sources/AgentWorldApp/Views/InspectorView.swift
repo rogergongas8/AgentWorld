@@ -20,18 +20,19 @@ struct InspectorView: View {
         let items = model.panelItems(panel.section)
         VStack(spacing: 0) {
             PanelStage(panel: panel, session: session, agents: config.agents)
-                .padding([.horizontal, .top], 12)
             SectionBar(panel: panel, config: config, tipCount: panel.section == .tips ? items.count : nil,
                        session: agentSession, provider: provider)
                 .padding(.horizontal, 12)
-                .padding(.top, 12)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Palette.border).frame(height: 1)
+                }
             if panel.section == .crew || panel.section == .skills {
                 CLIFilter(panel: panel, counts: model.cliCounts(panel.section))
                     .padding(.horizontal, 12)
-                    .padding(.top, 8)
+                    .padding(.top, 9)
                 OriginFilter(panel: panel, counts: model.originCounts(panel.section))
                     .padding(.horizontal, 12)
-                    .padding(.top, 6)
+                    .padding(.top, 7)
                 if panel.section == .skills {
                     SkillWeightNote(provider: model.panelProvider, folder: model.selectedFolder)
                         .padding(.horizontal, 14)
@@ -39,7 +40,7 @@ struct InspectorView: View {
                 }
             }
             if panel.section == .changes {
-                MiniMap().padding(.horizontal, 12).padding(.top, 8)
+                MiniMap().padding(.horizontal, 12).padding(.top, 10)
                 PullRequestCard(folder: model.selectedFolder).padding(.horizontal, 12).padding(.top, 8)
                 WorktreeList(folder: model.selectedFolder).padding(.horizontal, 12).padding(.top, 8)
             }
@@ -48,7 +49,6 @@ struct InspectorView: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
-            Rectangle().fill(Palette.border).frame(height: 1).padding(.top, 8)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
@@ -129,9 +129,15 @@ struct SectionBar: View {
                                 .font(.mono(10.5, selected ? .semibold : .medium))
                                 .foregroundStyle(selected ? Palette.cream : Palette.muted)
                                 .fixedSize()
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 4.5)
-                                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(selected ? Palette.selected : .clear))
+                                .padding(.horizontal, 4.5)
+                                .frame(height: 36)
+                                .overlay(alignment: .bottom) {
+                                    if selected {
+                                        Rectangle()
+                                            .fill(Palette.accent)
+                                            .frame(height: 1.5)
+                                    }
+                                }
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -168,7 +174,7 @@ struct SectionBar: View {
             }
             .fixedSize()
         }
-        .frame(height: 30)
+        .frame(height: 36)
     }
 
     private func count(_ section: PanelNavigator.Section) -> Int? {
@@ -324,11 +330,7 @@ struct PanelRow: View {
         switch item {
         case .agent(let agent):
             let working = session?.store?.runningSubagents.contains { $0.type == agent.name || $0.type.hasSuffix(":" + agent.name) } ?? false
-            FaceView(figure: .crew(CharacterLook(name: agent.name)), scale: 2.5, waving: hovering || panel.openDetail == item.id,
-                     busy: working, seed: agent.name.count)
-                .frame(width: 32, height: 28)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.background))
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Palette.border, lineWidth: 1))
+            AgentMark(name: agent.name, size: 28, busy: working, waving: hovering || panel.openDetail == item.id)
         case .skill(let skill):
             let tint = Color(rgb: Icon.color(for: skill.name))
             ZStack {

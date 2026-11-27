@@ -59,6 +59,9 @@ final class AppModel: ObservableObject {
     @Published var showsSidebar = UserDefaults.standard.object(forKey: "showsSidebar") as? Bool ?? true {
         didSet { UserDefaults.standard.set(showsSidebar, forKey: "showsSidebar") }
     }
+    /// Built-in live web preview pane beside terminals (⇧⌘L).
+    @Published var showsPreview = false
+    @Published var previewURL = "http://localhost:3000"
     /// ⌘K and the kit browser, over everything.
     @Published var showsPalette = false
     @Published var showsKit = false

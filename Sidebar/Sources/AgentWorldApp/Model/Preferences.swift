@@ -39,6 +39,8 @@ final class Preferences: ObservableObject {
     @Published var accent: Accent { didSet { defaults.set(accent.rawValue, forKey: "accent"); Palette.accentChoice = accent } }
     /// The system's own face for the interface, or the monospaced terminal one.
     @Published var cleanInterface: Bool { didSet { defaults.set(cleanInterface, forKey: "cleanInterface"); Font.cleanInterface = cleanInterface } }
+    /// Opt-in pixel characters across the app. Off by default for a clean vector studio interface.
+    @Published var showsPixelAvatars: Bool { didSet { defaults.set(showsPixelAvatars, forKey: "showsPixelAvatars"); Palette.showsPixelAvatars = showsPixelAvatars } }
 
     // MARK: Terminal
 
@@ -106,6 +108,7 @@ final class Preferences: ObservableObject {
             "showsIsland": true,
             "glass": 0.0,
             "cleanInterface": true,
+            "showsPixelAvatars": false,
             "accent": "blue",
             "checksPullRequests": true,
             "terminalFont": "",
@@ -129,6 +132,7 @@ final class Preferences: ObservableObject {
         showsIsland = defaults.bool(forKey: "showsIsland")
         glass = defaults.double(forKey: "glass")
         cleanInterface = defaults.bool(forKey: "cleanInterface")
+        showsPixelAvatars = defaults.bool(forKey: "showsPixelAvatars")
         accent = Accent(rawValue: defaults.string(forKey: "accent") ?? "") ?? .blue
         checksPullRequests = defaults.bool(forKey: "checksPullRequests")
         fontName = defaults.string(forKey: "terminalFont") ?? ""
@@ -148,6 +152,7 @@ final class Preferences: ObservableObject {
         teachesMemory = defaults.bool(forKey: "teachesMemory")
         Palette.glass = glass
         Font.cleanInterface = cleanInterface
+        Palette.showsPixelAvatars = showsPixelAvatars
         Palette.accentChoice = accent
     }
 

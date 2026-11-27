@@ -95,6 +95,8 @@ struct AgentWorldApp: App {
                 .keyboardShortcut(Keys.sidebar)
                 Button(model.showsInspector ? "Hide Panel" : "Show Panel") { model.showsInspector.toggle() }
                     .keyboardShortcut(Keys.panel)
+                Button(model.showsPreview ? "Hide Live Preview" : "Live Web Preview") { model.showsPreview.toggle() }
+                    .keyboardShortcut(Keys.preview)
             }
             CommandGroup(replacing: .help) {
                 Button("Keyboard Shortcuts") { model.showsShortcuts.toggle() }

@@ -165,7 +165,7 @@ struct KitDetailCard: View {
         HStack(spacing: 10) {
             switch item {
             case .agent(let agent):
-                FaceView(figure: .crew(CharacterLook(name: agent.name)), scale: 3, waving: true).frame(width: 30, height: 18)
+                AgentMark(name: agent.name, size: 28, waving: true)
             case .skill(let skill):
                 RoundedRectangle(cornerRadius: 2).fill(Color(rgb: Icon.color(for: skill.name))).frame(width: 7, height: 18)
             }

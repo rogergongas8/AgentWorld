@@ -129,7 +129,7 @@ struct CLISettings: View {
             Section {
                 ForEach(Provider.all, id: \.id) { provider in
                     HStack(spacing: 10) {
-                        FaceView(figure: provider.figure, scale: 2).frame(width: 22, height: 14)
+                        ProviderMark(provider: provider, size: 22, framed: true)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(provider.name)
                             Text(location(provider)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -248,7 +248,7 @@ struct ProfileEditor: View {
             Form {
                 TextField("Name", text: $draft.name, prompt: Text("Claude · Opus, plan mode"))
                 Picker("CLI", selection: $draft.providerID) {
-                    ForEach(Provider.all.filter(\.isAgent), id: \.id) { provider in Text(provider.name).tag(provider.id) }
+                    ForEach(Provider.all, id: \.id) { provider in Text(provider.name).tag(provider.id) }
                 }
                 TextField("Arguments", text: $draft.arguments, prompt: Text("--model opus --permission-mode plan"))
                     .font(.body.monospaced())
@@ -531,10 +531,11 @@ struct AppearanceSettings: View {
                     .settingsFootnote()
             }
             Section {
+                Toggle("Show pixel characters instead of vector icons", isOn: $preferences.showsPixelAvatars)
                 Toggle("Show the pixel scene at the top of the right panel", isOn: $preferences.showsPanelScene)
-                Toggle("Show the live crew under the workspaces", isOn: $preferences.showsLiveCrew)
+                Toggle("Show the live agents strip under the workspaces", isOn: $preferences.showsLiveCrew)
             } footer: {
-                Text("Turn both off for the quietest window: just your terminals and lists.").settingsFootnote()
+                Text("Off by default for a clean studio look with geometric marks. Turn on for animated pixel-art characters.").settingsFootnote()
             }
         }
         .formStyle(.grouped)

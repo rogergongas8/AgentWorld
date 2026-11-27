@@ -18,6 +18,9 @@ struct LeftColumn: View {
             }
             .padding(.horizontal, 8)
             .frame(height: 44)
+            .background(alignment: .bottom) {
+                Rectangle().fill(Palette.border).frame(height: 1)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     WorkspaceList()
@@ -194,18 +197,17 @@ struct FolderRow: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? Palette.selected : hovering ? Palette.hover : .clear))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(selected ? Palette.border : .clear, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? Palette.selected : hovering ? Palette.hover : .clear))
             .overlay(alignment: .leading) {
                 if selected {
-                    RoundedRectangle(cornerRadius: 2).fill(Palette.accent).frame(width: 2.5, height: 18).padding(.leading, 2)
+                    RoundedRectangle(cornerRadius: 1.5).fill(Palette.accent).frame(width: 2, height: 16).padding(.leading, 2)
                 }
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(StudioPressStyle(scale: 0.985))
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.14), value: hovering)
+        .animation(StudioMotion.fast, value: hovering)
         .help(folder + (git?.dirty == true ? "\nHas uncommitted changes" : ""))
         .contextMenu {
             Button("Rename…") {
@@ -272,6 +274,7 @@ struct SessionRow: View {
 
     var body: some View {
         let selected = model.selectedTabID == tab.id && !model.showsLauncher
+        let needsInput = session.status.tone == .needsYou
         Button {
             model.selectedFolder = tab.folder
             model.selectedTabID = tab.id
@@ -279,13 +282,11 @@ struct SessionRow: View {
             DispatchQueue.main.async { session.focus() }
         } label: {
             HStack(spacing: 8) {
-                // The agent's face stays in the list: it is the "person" behind the row.
-                FaceView(figure: session.provider.figure, scale: 2.4, busy: session.status.tone == .busy)
-                    .frame(width: 26, height: 16)
+                ProviderMark(provider: session.provider, size: 22, busy: session.status.tone == .busy, framed: !Palette.showsPixelAvatars)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(session.label)
                         .font(.mono(11.5, .medium))
-                        .foregroundStyle(selected ? Palette.cream : Palette.text)
+                        .foregroundStyle(needsInput ? Palette.warning : selected ? Palette.cream : Palette.text)
                     HStack(spacing: 5) {
                         StatusDot(tone: session.status.tone)
                         Text(session.status.text)
@@ -299,7 +300,17 @@ struct SessionRow: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let worktree = session.worktree { WorktreeChip(worktree: worktree) }
+                if needsInput {
+                    Text("Input")
+                        .font(.mono(9, .semibold))
+                        .foregroundStyle(Palette.warning)
+                        .padding(.horizontal, 6)
+                        .frame(height: 17)
+                        .background(Capsule().fill(Palette.warning.opacity(0.16)))
+                        .overlay(Capsule().stroke(Palette.warning.opacity(0.45), lineWidth: 1))
+                } else if let worktree = session.worktree {
+                    WorktreeChip(worktree: worktree)
+                }
                 if let waiting = model.inboxes[session.id], !waiting.isEmpty {
                     Label("\(waiting.count)", systemImage: "envelope.fill")
                         .font(.mono(9.5))
@@ -307,16 +318,26 @@ struct SessionRow: View {
                         .help("Messages from other agents, handed over when its turn is over")
                 }
             }
-            .padding(.leading, 20)
+            .padding(.leading, 18)
             .padding(.trailing, 8)
             .padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected && session.hasFocus ? Palette.selected : selected ? Palette.raised.opacity(0.65) : hovering ? Palette.hover.opacity(0.7) : .clear))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(selected && session.hasFocus ? Palette.border : .clear, lineWidth: 1))
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(needsInput ? Palette.warning.opacity(0.09)
+                          : selected && session.hasFocus ? Palette.selected
+                          : selected ? Palette.raised.opacity(0.65)
+                          : hovering ? Palette.hover.opacity(0.7) : .clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .stroke(needsInput ? Palette.warning.opacity(0.5)
+                            : selected && session.hasFocus ? Palette.border : .clear, lineWidth: 1)
+            )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(StudioPressStyle(scale: 0.985))
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.14), value: hovering)
+        .animation(StudioMotion.fast, value: hovering)
         .help("\(session.label) in \(session.folderName): \(session.status.text)" + (session.doing.map { " — doing: \($0)" } ?? ""))
     }
 }

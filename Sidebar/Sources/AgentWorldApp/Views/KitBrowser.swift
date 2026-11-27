@@ -89,7 +89,7 @@ struct KitBrowser: View {
                         comparing = false
                     } label: {
                         HStack(spacing: 10) {
-                            FaceView(figure: candidate.figure, scale: 2.2, waving: selected).frame(width: 24, height: 14)
+                            ProviderMark(provider: candidate, size: 24, waving: selected, framed: !Palette.showsPixelAvatars)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(candidate.name).font(.mono(12, .semibold)).foregroundStyle(selected ? Palette.cream : candidate.swiftColor)
                                 Text("\(config.skills.count) skills · \(config.mcpServers.count) MCP · \(config.plugins.count) plugins")
@@ -222,8 +222,8 @@ struct KitRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            if let figure = entry.figure {
-                FaceView(figure: figure, scale: 2.4, waving: hovering).frame(width: 26, height: 16)
+            if entry.figure != nil {
+                AgentMark(name: entry.title, size: 26, waving: hovering, accent: entry.color)
             } else {
                 RoundedRectangle(cornerRadius: 2).fill(entry.color).frame(width: 4, height: 30)
             }
@@ -299,8 +299,8 @@ struct KitMatrix: View {
                     Text(kind == .mcp ? "MCP server" : "Skill").font(.mono(10.5, .semibold)).foregroundStyle(Palette.muted)
                         .frame(width: 260, alignment: .leading)
                     ForEach(providers, id: \.id) { provider in
-                        VStack(spacing: 3) {
-                            FaceView(figure: provider.figure, scale: 1.8).frame(width: 20, height: 12)
+                        VStack(spacing: 4) {
+                            ProviderMark(provider: provider, size: 18)
                             Text(provider.shortName).font(.mono(9.5)).foregroundStyle(provider.swiftColor).lineLimit(1)
                         }
                         .frame(width: 78)

@@ -133,7 +133,7 @@ struct UsagePopover: View {
                 let today = usage.today[provider.id] ?? TokenTotals()
                 let week = usage.week(provider.id)
                 HStack(spacing: 8) {
-                    FaceView(figure: provider.figure, scale: 1.6).frame(width: 16, height: 10)
+                    ProviderMark(provider: provider, size: 14)
                     Text(provider.shortName).font(.mono(11.5)).foregroundStyle(week.isEmpty ? Palette.faint : Palette.cream)
                     Spacer()
                     Text(today.isEmpty ? "—" : TokenFormat.short(today.total)).frame(width: 64, alignment: .trailing)
@@ -171,7 +171,7 @@ struct UsagePopover: View {
                 Text("OPEN SESSIONS").font(.mono(9.5, .semibold)).foregroundStyle(Palette.muted)
                 ForEach(open, id: \.0.id) { session, totals in
                     HStack(spacing: 8) {
-                        FaceView(figure: session.provider.figure, scale: 1.6).frame(width: 16, height: 10)
+                        ProviderMark(provider: session.provider, size: 14)
                         Text(session.label).font(.mono(11)).foregroundStyle(Palette.cream).lineLimit(1)
                         Text(session.folderName).font(.mono(10)).foregroundStyle(Palette.faint).lineLimit(1)
                         Spacer()

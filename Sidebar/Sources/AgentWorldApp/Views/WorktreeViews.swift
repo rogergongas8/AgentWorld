@@ -9,21 +9,21 @@ struct IsolateToggle: View {
 
     var body: some View {
         Button { isolated.toggle() } label: {
-            HStack(spacing: 6) {
-                Image(systemName: isolated ? "arrow.triangle.branch" : "square.on.square.dashed").font(.system(size: 11.5))
-                Text(isolated ? "Isolated: a worktree each" : "Isolate agents").font(.mono(11.5, isolated ? .semibold : .medium)).lineLimit(1)
+            HStack(spacing: 5) {
+                Image(systemName: isolated ? "arrow.triangle.branch" : "square.on.square.dashed").font(.system(size: 11))
+                Text(isolated ? "Worktree per agent" : "Isolate").font(.mono(11, isolated ? .semibold : .medium)).lineLimit(1)
             }
             .foregroundStyle(isolated ? Palette.live : hovering ? Palette.cream : Palette.muted)
-            .padding(.horizontal, 11)
-            .frame(height: 30)
+            .padding(.horizontal, 9)
+            .frame(height: 26)
             .fixedSize(horizontal: true, vertical: false)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isolated ? Palette.live.opacity(0.12) : hovering ? Palette.hover : Palette.raised))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(isolated ? Palette.live.opacity(0.45) : hovering ? Palette.borderStrong : Palette.border))
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isolated ? Palette.live.opacity(0.12) : hovering ? Palette.hover : .clear))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(isolated ? Palette.live.opacity(0.4) : hovering ? Palette.border : .clear))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(StudioPressStyle(scale: 0.97))
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.14), value: hovering)
+        .animation(StudioMotion.fast, value: hovering)
         .help("Each agent you open gets its own copy of the project on its own branch (a git worktree), so two never edit the same file. "
               + "Their work comes back from the Changes panel as ordinary changes to review and commit.")
     }
@@ -39,16 +39,15 @@ struct WorktreeSetupButton: View {
     var body: some View {
         Button { showing.toggle() } label: {
             Image(systemName: "gearshape")
-                .font(.system(size: 12))
-                .foregroundStyle(hovering || showing ? Palette.cream : Palette.muted)
-                .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovering || showing ? Palette.hover : Palette.raised))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(hovering || showing ? Palette.borderStrong : Palette.border))
+                .font(.system(size: 11))
+                .foregroundStyle(hovering || showing ? Palette.cream : Palette.faint)
+                .frame(width: 26, height: 26)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hovering || showing ? Palette.hover : .clear))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(StudioPressStyle(scale: 0.95))
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.14), value: hovering)
+        .animation(StudioMotion.fast, value: hovering)
         .help("What each isolated agent's worktree needs: files to copy, a setup command")
         .popover(isPresented: $showing, arrowEdge: .bottom) {
             WorktreeSetupForm(folder: folder).environmentObject(model)
@@ -246,8 +245,7 @@ struct WorktreeCard: View {
         let busy = sessions.contains { $0.status.tone == .busy }
         HStack(spacing: 8) {
             if let session = sessions.first {
-                FaceView(figure: session.provider.figure, scale: 2, busy: busy, sleeping: session.status.tone == .idle)
-                    .frame(width: 22)
+                ProviderMark(provider: session.provider, size: 22, busy: busy, sleeping: session.status.tone == .idle, framed: !Palette.showsPixelAvatars)
             } else {
                 Image(systemName: "arrow.triangle.branch").font(.system(size: 11)).foregroundStyle(Palette.faint).frame(width: 22)
             }

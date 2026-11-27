@@ -75,7 +75,7 @@ final class PanelNavigator: ObservableObject {
 
         var title: String {
             switch self {
-            case .crew: "Crew"
+            case .crew: "Agents"
             case .skills: "Skills"
             case .tools: "Tools"
             case .changes: "Changes"

@@ -52,9 +52,18 @@ enum DebugControl {
                 model.openNotes()
             case "notes-close": model.showsNotes = false
             case "panel-section":
-                if let section = PanelNavigator.Section.allCases.first(where: { $0.title.lowercased() == argument.lowercased() }) {
+                if let section = PanelNavigator.Section.allCases.first(where: {
+                    $0.title.lowercased() == argument.lowercased() || (argument.lowercased() == "crew" && $0 == .crew)
+                }) {
                     model.showsInspector = true
                     model.panel.section = section
+                }
+            case "preview":
+                if argument == "off" {
+                    model.showsPreview = false
+                } else {
+                    if !argument.isEmpty && argument != "on" { model.previewURL = argument }
+                    model.showsPreview = true
                 }
             case "map-select": model.mapFocus = argument
             case "island":
@@ -148,7 +157,7 @@ enum DebugControl {
                 // act <pane index> <status> [action text], e.g. `act 0 running Bash swift test`
                 let words = argument.split(separator: " ", maxSplits: 2).map(String.init)
                 if words.count >= 2, let index = Int(words[0]), model.allSessions.indices.contains(index),
-                   let status = ActorStatus(rawValue: words[1]) {
+                   let status = ActorStatus(rawValue: words[1]) ?? (words[1] == "waiting" ? .waitingForUser : nil) {
                     model.allSessions[index].forcedActivity = (status, words.count > 2 ? words[2] : nil)
                     model.allSessions[index].refresh(now: Date())
                 }
